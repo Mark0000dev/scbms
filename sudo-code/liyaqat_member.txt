@@ -1,0 +1,80 @@
+============================================================
+PSEUDOCODE
+Name:   Liyaqat Rafiq Lone (TP194752)
+Role:   Member
+Module: modules/member.py
+============================================================
+
+Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
+          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+
+EXAMPLE (how to write it):
+
+FUNCTION add_facility
+BEGIN
+    INPUT name
+    FOR each facility IN facilities.txt
+        IF facility name = name THEN
+            OUTPUT "Facility already exists"
+            RETURN
+        ENDIF
+    ENDFOR
+    INPUT type, rate
+    id = next facility ID
+    SAVE id, name, type, rate, "active" TO facilities.txt
+    OUTPUT "Facility added"
+END
+
+------------------------------------------------------------
+FUNCTION make_booking
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION register_class
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION view_facilities_and_classes
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION update_my_booking
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION update_contact
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION cancel_my_booking
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION cancel_my_registration
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION my_history
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION menu
+BEGIN
+    
+END

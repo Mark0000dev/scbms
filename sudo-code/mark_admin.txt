@@ -1,0 +1,74 @@
+============================================================
+PSEUDOCODE
+Name:   Mark Bakulin (TP137767)
+Role:   Centre Administrator
+Module: modules/admin.py
+============================================================
+
+Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
+          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+
+EXAMPLE (how to write it):
+
+FUNCTION add_facility
+BEGIN
+    INPUT name
+    FOR each facility IN facilities.txt
+        IF facility name = name THEN
+            OUTPUT "Facility already exists"
+            RETURN
+        ENDIF
+    ENDFOR
+    INPUT type, rate
+    id = next facility ID
+    SAVE id, name, type, rate, "active" TO facilities.txt
+    OUTPUT "Facility added"
+END
+
+------------------------------------------------------------
+FUNCTION add_facility
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION add_staff_user
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION view_facilities
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION search_records
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION update_facility
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION delete_facility
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION usage_report
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION menu
+BEGIN
+    
+END

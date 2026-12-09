@@ -1,0 +1,56 @@
+============================================================
+PSEUDOCODE
+Name:   Vepa Garayev (TP194657)
+Role:   Booking Officer
+Module: modules/booking.py
+============================================================
+
+Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
+          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+
+EXAMPLE (how to write it):
+
+FUNCTION add_facility
+BEGIN
+    INPUT name
+    FOR each facility IN facilities.txt
+        IF facility name = name THEN
+            OUTPUT "Facility already exists"
+            RETURN
+        ENDIF
+    ENDFOR
+    INPUT type, rate
+    id = next facility ID
+    SAVE id, name, type, rate, "active" TO facilities.txt
+    OUTPUT "Facility added"
+END
+
+------------------------------------------------------------
+FUNCTION create_booking
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION read_bookings
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION update_booking
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION delete_booking
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION menu
+BEGIN
+    
+END

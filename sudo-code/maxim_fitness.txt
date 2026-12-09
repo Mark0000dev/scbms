@@ -1,0 +1,104 @@
+============================================================
+PSEUDOCODE
+Name:   Maxim Kalinin (TP082468)
+Role:   Fitness Instructor
+Module: modules/fitness.py
+============================================================
+
+Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
+          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+
+EXAMPLE (how to write it):
+
+FUNCTION add_facility
+BEGIN
+    INPUT name
+    FOR each facility IN facilities.txt
+        IF facility name = name THEN
+            OUTPUT "Facility already exists"
+            RETURN
+        ENDIF
+    ENDFOR
+    INPUT type, rate
+    id = next facility ID
+    SAVE id, name, type, rate, "active" TO facilities.txt
+    OUTPUT "Facility added"
+END
+
+------------------------------------------------------------
+FUNCTION count_registered
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION register_member_for_class
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION remove_registration
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION add_class
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION register_member_menu
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION record_attendance
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION view_classes
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION view_participants
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION update_class
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION delete_class
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION remove_member_from_class
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION attendance_report
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION menu
+BEGIN
+    
+END

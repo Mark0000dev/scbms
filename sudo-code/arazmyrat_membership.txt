@@ -1,0 +1,80 @@
+============================================================
+PSEUDOCODE
+Name:   Arazmyrat Atajykov (TP190160)
+Role:   Membership Officer
+Module: modules/membership.py
+============================================================
+
+Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
+          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+
+EXAMPLE (how to write it):
+
+FUNCTION add_facility
+BEGIN
+    INPUT name
+    FOR each facility IN facilities.txt
+        IF facility name = name THEN
+            OUTPUT "Facility already exists"
+            RETURN
+        ENDIF
+    ENDFOR
+    INPUT type, rate
+    id = next facility ID
+    SAVE id, name, type, rate, "active" TO facilities.txt
+    OUTPUT "Facility added"
+END
+
+------------------------------------------------------------
+FUNCTION is_membership_active
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION register_member
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION view_members
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION search_member
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION update_member
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION renew_membership
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION deactivate_member
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION membership_report
+BEGIN
+    
+END
+
+------------------------------------------------------------
+FUNCTION menu
+BEGIN
+    
+END
