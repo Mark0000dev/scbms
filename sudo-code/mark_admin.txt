@@ -5,70 +5,241 @@ Role:   Centre Administrator
 Module: modules/admin.py
 ============================================================
 
-Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
-          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+PROGRAM CentreAdministrator
 
-EXAMPLE (how to write it):
+CONSTANTS
+    FACILITY_TYPES    = ["Badminton Court", "Basketball Court", "Fitness Room", "Exercise Room"]
+    FACILITY_STATUSES = ["active", "maintenance", "closed"]
+    STAFF_ROLES       = ["admin", "membership", "booking", "instructor"]
+    FACILITY_FIELDS   = ["facility_id", "name", "type", "rate_per_hour", "status"]
+    SEARCH_TARGETS    = {
+        "Facilities"          : (facilities file, facility fields),
+        "Members"             : (members file, member fields),
+        "Bookings"            : (bookings file, booking fields),
+        "Class registrations" : (registrations file, registration fields)
+    }
 
-FUNCTION add_facility
-BEGIN
+
+FUNCTION AskFacility()
+    SET facilities = READ all records FROM "facilities"
+    DISPLAY facilities AS table
+    IF facilities is empty THEN
+        RETURN (NONE, facilities)
+    ENDIF
+    INPUT facilityID
+    CONVERT facilityID TO uppercase
+    FOR EACH facility IN facilities
+        IF facility.facility_id == facilityID THEN
+            RETURN (facility, facilities)
+        ENDIF
+    ENDFOR
+    DISPLAY "Facility not found."
+    RETURN (NONE, facilities)
+END FUNCTION
+
+
+FUNCTION AddFacility()
+    DISPLAY "[Add facility]"
     INPUT name
-    FOR each facility IN facilities.txt
-        IF facility name = name THEN
-            OUTPUT "Facility already exists"
+    FOR EACH facility IN READ "facilities"
+        IF lowercase(facility.name) == lowercase(name) THEN
+            DISPLAY "A facility with this name already exists."
             RETURN
         ENDIF
     ENDFOR
-    INPUT type, rate
-    id = next facility ID
-    SAVE id, name, type, rate, "active" TO facilities.txt
-    OUTPUT "Facility added"
-END
+    INPUT facilityType FROM FACILITY_TYPES
+    INPUT rate (integer between 1 and 1000)
 
-------------------------------------------------------------
-FUNCTION add_facility
-BEGIN
-    
-END
+    SET newFacility = {
+        facility_id   : GENERATE new ID for "facilities",
+        name          : name,
+        type          : facilityType,
+        rate_per_hour : rate,
+        status        : "active"
+    }
+    APPEND newFacility TO "facilities"
+    DISPLAY "Facility <facility_id> added."
+END FUNCTION
 
-------------------------------------------------------------
-FUNCTION add_staff_user
-BEGIN
-    
-END
 
-------------------------------------------------------------
-FUNCTION view_facilities
-BEGIN
-    
-END
+FUNCTION AddStaffUser()
+    DISPLAY "[Add staff account]"
+    INPUT username
+    FOR EACH user IN READ "users"
+        IF lowercase(user.username) == lowercase(username) THEN
+            DISPLAY "This username is already taken."
+            RETURN
+        ENDIF
+    ENDFOR
+    INPUT password
+    IF length(password) < 6 THEN
+        DISPLAY "Password must be at least 6 characters."
+        RETURN
+    ENDIF
+    INPUT role FROM STAFF_ROLES
 
-------------------------------------------------------------
-FUNCTION search_records
-BEGIN
-    
-END
+    SET newUser = {
+        user_id   : GENERATE new ID for "users",
+        username  : username,
+        password  : password,
+        role      : role,
+        linked_id : "-"
+    }
+    APPEND newUser TO "users"
+    DISPLAY "Account <user_id> (<role>) created."
+END FUNCTION
 
-------------------------------------------------------------
-FUNCTION update_facility
-BEGIN
-    
-END
 
-------------------------------------------------------------
-FUNCTION delete_facility
-BEGIN
-    
-END
+FUNCTION ViewFacilities()
+    DISPLAY "[All facilities]"
+    DISPLAY READ "facilities" AS table
+END FUNCTION
 
-------------------------------------------------------------
-FUNCTION usage_report
-BEGIN
-    
-END
 
-------------------------------------------------------------
-FUNCTION menu
-BEGIN
-    
-END
+FUNCTION SearchRecords()
+    DISPLAY "[Search records]"
+    INPUT label FROM keys of SEARCH_TARGETS
+    SET (fileName, fields) = SEARCH_TARGETS[label]
+    INPUT keyword
+    CONVERT keyword TO lowercase
+
+    SET results = empty list
+    FOR EACH record IN READ fileName
+        FOR EACH value IN record
+            IF keyword is contained in lowercase(value) THEN
+                ADD record TO results
+                BREAK
+            ENDIF
+        ENDFOR
+    ENDFOR
+    DISPLAY count of results
+    DISPLAY results AS table
+END FUNCTION
+
+
+FUNCTION UpdateFacility()
+    DISPLAY "[Update facility]"
+    SET (facility, facilities) = AskFacility()
+    IF facility == NONE THEN
+        RETURN
+    ENDIF
+
+    INPUT field FROM ["Name", "Rate per hour", "Status"]
+    IF field == "Name" THEN
+        INPUT facility.name
+    ELSE IF field == "Rate per hour" THEN
+        INPUT facility.rate_per_hour (integer between 1 and 1000)
+    ELSE
+        INPUT facility.status FROM FACILITY_STATUSES
+    ENDIF
+
+    WRITE facilities TO "facilities"
+    DISPLAY "Facility <facility_id> updated."
+END FUNCTION
+
+
+FUNCTION DeleteFacility()
+    DISPLAY "[Delete facility]"
+    SET (facility, facilities) = AskFacility()
+    IF facility == NONE THEN
+        RETURN
+    ENDIF
+
+    IF facility has active bookings THEN
+        DISPLAY "Cannot delete: this facility has active bookings."
+        DISPLAY "Cancel the bookings first or set the status to 'closed'."
+        RETURN
+    ENDIF
+    IF user does NOT confirm deletion THEN
+        DISPLAY "Cancelled."
+        RETURN
+    ENDIF
+
+    REMOVE facility FROM facilities
+    WRITE facilities TO "facilities"
+    DISPLAY "Facility deleted."
+END FUNCTION
+
+
+FUNCTION UsageReport()
+    SET facilities    = READ "facilities"
+    SET bookings      = READ "bookings"
+    SET members       = READ "members"
+    SET classes       = READ "classes"
+    SET registrations = READ "registrations"
+    SET today         = current date
+
+    DISPLAY report header and today
+
+    # Facility usage
+    SET rows = empty list
+    SET totalIncome = 0
+    FOR EACH facility IN facilities
+        SET booked = 0
+        SET cancelled = 0
+        FOR EACH b IN bookings
+            IF b.facility_id == facility.facility_id THEN
+                IF b.status == "booked" THEN
+                    SET booked = booked + 1
+                ELSE
+                    SET cancelled = cancelled + 1
+                ENDIF
+            ENDIF
+        ENDFOR
+        SET income = booked * facility.rate_per_hour
+        SET totalIncome = totalIncome + income
+        ADD (facility.name, facility.status, booked, cancelled, income) TO rows
+    ENDFOR
+    DISPLAY rows AS table
+    DISPLAY "Total bookings:", count of bookings, "Expected income: RM", totalIncome
+
+    # Membership
+    SET active = 0
+    SET expired = 0
+    SET inactive = 0
+    FOR EACH m IN members
+        IF m.status != "active" THEN
+            SET inactive = inactive + 1
+        ELSE IF m.expiry_date >= today THEN
+            SET active = active + 1
+        ELSE
+            SET expired = expired + 1
+        ENDIF
+    ENDFOR
+    DISPLAY count of members, active, expired, inactive
+
+    # Fitness classes
+    SET present = count of registrations WHERE attendance == "present"
+    DISPLAY count of classes, count of registrations, present
+END FUNCTION
+
+
+FUNCTION Menu(user)
+    SET actions = {
+        "1" : ("Add facility", AddFacility),
+        "2" : ("Add staff account", AddStaffUser),
+        "3" : ("View facilities", ViewFacilities),
+        "4" : ("Search records", SearchRecords),
+        "5" : ("Update facility", UpdateFacility),
+        "6" : ("Delete facility", DeleteFacility),
+        "7" : ("Centre usage & membership report", UsageReport)
+    }
+    WHILE TRUE
+        DISPLAY "--- Centre Administrator ---"
+        FOR EACH (key, label) IN actions
+            DISPLAY key, label
+        ENDFOR
+        DISPLAY "0. Logout"
+        INPUT choice
+        IF choice == "0" THEN
+            RETURN
+        ELSE IF choice IN actions THEN
+            CALL actions[choice].function
+            PAUSE
+        ELSE
+            DISPLAY "Invalid choice."
+        ENDIF
+    ENDWHILE
+END FUNCTION
+
+END PROGRAM
