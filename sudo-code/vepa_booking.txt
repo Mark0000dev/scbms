@@ -4,53 +4,212 @@ Name:   Vepa Garayev (TP194657)
 Role:   Booking Officer
 Module: modules/booking.py
 ============================================================
+CONSTANTS
+    FACILITIES = [
+        "1. Badminton Court",
+        "2. Basketball Court",
+        "3. Fitness rooms",
+        "4. Exercise classes"
+    ]
+    BOOKING_TIMES = [
+        "1. 9am-10am",
+        "2. 10am-11am",
+        "3. 11am-12pm",
+        "4. 12pm-1pm",
+        "5. 1pm-2pm",
+        "6. 2pm-3pm",
+        "7. 3pm-4pm",
+        "8. 4pm-5pm",
+        "9. 5pm-6pm",
+        "10. 6pm-7pm",
+        "11. 7pm-8pm",
+        "12. 8pm-9pm"
+    ]
+    BOOKINGS_FILE = "../data/bookings.txt"
 
-Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
-          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+FUNCTION get_booking_lines() -> LIST OF STRING
+    IF BOOKINGS_FILE does not exist THEN
+        RETURN empty list []
+    END IF
 
-EXAMPLE (how to write it):
+    OPEN BOOKINGS_FILE for reading (UTF-8)
+    lines = []
+    FOR EACH raw_line IN file DO
+        trimmed = TRIM(raw_line)
+        IF trimmed is not empty THEN
+            APPEND trimmed TO lines
+        END IF
+    END FOR
+    CLOSE file
+    RETURN lines
+END FUNCTION
 
-FUNCTION add_facility
-BEGIN
-    INPUT name
-    FOR each facility IN facilities.txt
-        IF facility name = name THEN
-            OUTPUT "Facility already exists"
+PROCEDURE create_booking(user)
+    username = user["username"]
+    user_id = user["user_id"] IF present ELSE user["id"] IF present ELSE ""
+
+    OUTPUT FACILITIES
+    PROMPT "Enter your facility choice (1-4): " AND READ facility_choice AS INTEGER
+    IF facility_choice < 1 OR facility_choice > 4 THEN
+        OUTPUT "Invalid facility choice. Please try again."
+        RETURN
+    END IF
+
+    OUTPUT BOOKING_TIMES
+    PROMPT "Enter your booking time choice (1-12): " AND READ booking_time_choice AS INTEGER
+    IF booking_time_choice < 1 OR booking_time_choice > 12 THEN
+        OUTPUT "Invalid booking time choice. Please try again."
+        RETURN
+    END IF
+
+    lines = CALL get_booking_lines()
+    FOR EACH line IN lines DO
+        parts = SPLIT(line, "|")
+        IF LENGTH(parts) >= 5 AND parts[3] == TO_STRING(facility_choice) AND parts[4] == TO_STRING(booking_time_choice) THEN
+            OUTPUT "This facility is already booked for the selected time. Please try again."
             RETURN
-        ENDIF
-    ENDFOR
-    INPUT type, rate
-    id = next facility ID
-    SAVE id, name, type, rate, "active" TO facilities.txt
-    OUTPUT "Facility added"
-END
+        END IF
+    END FOR
 
-------------------------------------------------------------
-FUNCTION create_booking
-BEGIN
-    
-END
+    selected_facility = SPLIT(FACILITIES[facility_choice - 1], ". ")[1]
+    selected_time = SPLIT(BOOKING_TIMES[booking_time_choice - 1], ". ")[1]
+    booked_at = CURRENT_TIMESTAMP formatted as "DD-MM-YYYY HH:MM:SS"
+    booking_number = LENGTH(lines) + 1
+    booking_record = "B" + TO_STRING(booking_number) + "|" + user_id + "|" + username + "|" +
+                     selected_facility + "|" + selected_time + "|" + booked_at
 
-------------------------------------------------------------
-FUNCTION read_bookings
-BEGIN
-    
-END
+    ENSURE parent directory of BOOKINGS_FILE exists
+    OPEN BOOKINGS_FILE for appending (UTF-8)
+    WRITE booking_record + NEWLINE TO file
+    CLOSE file
 
-------------------------------------------------------------
-FUNCTION update_booking
-BEGIN
-    
-END
+    OUTPUT "Booking created successfully for " + username + " at " + booked_at + "."
+END PROCEDURE
 
-------------------------------------------------------------
-FUNCTION delete_booking
-BEGIN
-    
-END
+PROCEDURE read_bookings()
+    lines = CALL get_booking_lines()
+    IF lines is empty THEN
+        OUTPUT "No bookings found."
+    ELSE
+        OUTPUT "Bookings:"
+        FOR EACH line IN lines DO
+            OUTPUT line
+        END FOR
+    END IF
+END PROCEDURE
 
-------------------------------------------------------------
-FUNCTION menu
-BEGIN
-    
-END
+PROCEDURE update_booking(user)
+    lines = CALL get_booking_lines()
+    IF lines is empty THEN
+        OUTPUT "No bookings found."
+        RETURN
+    END IF
+
+    OUTPUT "Bookings:"
+    FOR EACH line IN lines DO
+        OUTPUT line
+    END FOR
+
+    PROMPT "Which line do you want to update?" AND READ update_choice AS INTEGER
+    IF update_choice < 1 OR update_choice > LENGTH(lines) THEN
+        OUTPUT "Invalid line selection."
+        RETURN
+    END IF
+
+    OUTPUT "You have selected line " + TO_STRING(update_choice)
+    OUTPUT "Booking details: " + lines[update_choice - 1]
+
+    OUTPUT FACILITIES
+    PROMPT "Enter your new facility choice (1-4): " AND READ new_facility_choice AS INTEGER
+    IF new_facility_choice < 1 OR new_facility_choice > 4 THEN
+        OUTPUT "Invalid facility choice. Please try again."
+        RETURN
+    END IF
+    new_facility = SPLIT(FACILITIES[new_facility_choice - 1], ". ")[1]
+
+    OUTPUT BOOKING_TIMES
+    PROMPT "Enter your new booking time choice (1-12): " AND READ new_time_choice AS INTEGER
+    IF new_time_choice < 1 OR new_time_choice > 12 THEN
+        OUTPUT "Invalid booking time choice. Please try again."
+        RETURN
+    END IF
+    new_time = SPLIT(BOOKING_TIMES[new_time_choice - 1], ". ")[1]
+
+    target_index = update_choice - 1
+    existing_parts = SPLIT(lines[target_index], "|")
+    booking_id = existing_parts[0]
+    username = user["username"]
+    user_id = user["user_id"] IF present ELSE user["id"] IF present ELSE ""
+    updated_at = CURRENT_TIMESTAMP formatted as "DD-MM-YYYY HH:MM:SS"
+    updated_record = booking_id + "|" + user_id + "|" + username + "|" +
+                     new_facility + "|" + new_time + "|" + updated_at
+
+    OPEN BOOKINGS_FILE for writing/overwriting (UTF-8)
+    FOR index FROM 0 TO LENGTH(lines) - 1 DO
+        IF index != target_index THEN
+            WRITE lines[index] + NEWLINE TO file
+        END IF
+    END FOR
+    WRITE updated_record + NEWLINE TO file
+    CLOSE file
+
+    OUTPUT "Booking updated successfully."
+END PROCEDURE
+
+PROCEDURE delete_booking()
+    lines = CALL get_booking_lines()
+    IF lines is empty THEN
+        OUTPUT "No bookings found."
+        RETURN
+    END IF
+
+    OUTPUT "Bookings:"
+    FOR EACH line IN lines DO
+        OUTPUT line
+    END FOR
+
+    PROMPT "Which line do you want to delete?" AND READ delete_choice AS INTEGER
+    IF delete_choice < 1 OR delete_choice > LENGTH(lines) THEN
+        OUTPUT "Invalid line selection."
+        RETURN
+    END IF
+
+    OUTPUT "You have selected line " + TO_STRING(delete_choice)
+    OUTPUT "Booking details: " + lines[delete_choice - 1]
+    PROMPT "Are you sure you want to delete this booking? (y/n): " AND READ confirm AS STRING
+
+    IF LOWERCASE(confirm) == "y" THEN
+        target_index = delete_choice - 1
+        OPEN BOOKINGS_FILE for writing/overwriting (UTF-8)
+        FOR index FROM 0 TO LENGTH(lines) - 1 DO
+            IF index != target_index THEN
+                WRITE lines[index] + NEWLINE TO file
+            END IF
+        END FOR
+        CLOSE file
+        OUTPUT "Booking deleted successfully."
+    ELSE
+        OUTPUT "Booking deletion cancelled."
+    END IF
+END PROCEDURE
+
+PROCEDURE menu(user)
+    LOOP FOREVER
+        OUTPUT NEWLINE + "Welcome to the Booking Page!"
+        OUTPUT " 1. Create a booking"
+        OUTPUT " 2. Read"
+        OUTPUT " 3. Update"
+        OUTPUT " 4. Delete"
+        OUTPUT " 0. Back"
+        PROMPT "Which process do you want to do? " AND READ choice AS INTEGER
+
+        CASE choice OF
+            1: CALL create_booking(user)
+            2: CALL read_bookings()
+            3: CALL update_booking(user)
+            4: CALL delete_booking()
+            0: EXIT LOOP
+            DEFAULT: OUTPUT "Invalid selection."
+        END CASE
+    END LOOP
+END PROCEDURE
