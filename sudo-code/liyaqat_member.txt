@@ -5,76 +5,736 @@ Role:   Member
 Module: modules/member.py
 ============================================================
 
-Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
-          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+PROGRAM MemberArea
 
-EXAMPLE (how to write it):
+CONSTANTS
+    TIME_SLOTS = ["08:00-09:00", "09:00-10:00", ..., "21:00-22:00"]
+    WEEKDAYS   = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
-FUNCTION add_facility
-BEGIN
-    INPUT name
-    FOR each facility IN facilities.txt
-        IF facility name = name THEN
-            OUTPUT "Facility already exists"
+
+# ============================================================
+# HELPER FUNCTIONS
+# ============================================================
+
+FUNCTION GetRecords(name)
+    RETURN READ all records FROM name
+END FUNCTION
+
+
+FUNCTION FindRecord(records, field, value)
+    FOR EACH record IN records
+        IF record[field] == value THEN
+            RETURN record
+        ENDIF
+    ENDFOR
+    RETURN NONE
+END FUNCTION
+
+
+FUNCTION ParseDate(value)
+    FOR EACH format IN ["YYYY-MM-DD", "DD-MM-YYYY", "DD/MM/YYYY"]
+        IF value matches format THEN
+            RETURN value AS date
+        ENDIF
+    ENDFOR
+    RETURN NONE
+END FUNCTION
+
+
+FUNCTION ParseTime(slot)
+    SET start = part of slot before "-"
+    CONVERT start TO uppercase and REMOVE spaces
+    FOR EACH format IN ["HH:MM", "H AM/PM", "H:MM AM/PM"]
+        IF start matches format THEN
+            RETURN start AS time
+        ENDIF
+    ENDFOR
+    RETURN NONE
+END FUNCTION
+
+
+FUNCTION IsUpcoming(day, slot)
+    SET activityDate = ParseDate(day)
+    SET activityTime = ParseTime(slot)
+    IF activityDate == NONE OR activityTime == NONE THEN
+        RETURN FALSE
+    ENDIF
+    IF (activityDate + activityTime) > current date and time THEN
+        RETURN TRUE
+    ELSE
+        RETURN FALSE
+    ENDIF
+END FUNCTION
+
+
+FUNCTION IsCancelled(record)
+    IF lowercase(record.status) == "cancelled" OR lowercase(record.status) == "canceled" THEN
+        RETURN TRUE
+    ELSE
+        RETURN FALSE
+    ENDIF
+END FUNCTION
+
+
+FUNCTION ActiveFacilities()
+    SET result = empty list
+    FOR EACH facility IN GetRecords("facilities")
+        IF lowercase(facility.status) == "active" THEN
+            ADD facility TO result
+        ENDIF
+    ENDFOR
+    RETURN result
+END FUNCTION
+
+
+FUNCTION ActiveClasses()
+    SET result = empty list
+    FOR EACH item IN GetRecords("classes")
+        IF lowercase(item.status) == "active" THEN
+            ADD item TO result
+        ENDIF
+    ENDFOR
+    RETURN result
+END FUNCTION
+
+
+# ============================================================
+# MEMBERSHIP EXPIRY VALIDATION
+# ============================================================
+
+FUNCTION ValidateMembership(memberID, activityDate)
+    SET member = FIND record IN "members" WHERE member_id == memberID
+    IF member == NONE THEN
+        DISPLAY "Member not found."
+        RETURN FALSE
+    ENDIF
+    IF lowercase(member.status) != "active" THEN
+        DISPLAY "Your membership is not active."
+        RETURN FALSE
+    ENDIF
+
+    SET expiryDate = ParseDate(member.expiry_date)
+    IF expiryDate == NONE THEN
+        DISPLAY "Unable to verify membership expiry date."
+        RETURN FALSE
+    ENDIF
+    IF expiryDate < today THEN
+        DISPLAY "Your membership has expired."
+        RETURN FALSE
+    ENDIF
+    IF expiryDate < activityDate THEN
+        DISPLAY "Membership expires before this activity."
+        RETURN FALSE
+    ENDIF
+    RETURN TRUE
+END FUNCTION
+
+
+# ============================================================
+# BOOKING RECORD FORMAT
+# ============================================================
+
+FUNCTION BookingDateOf(record)
+    RETURN record.date, OR record.booking_date IF date does not exist
+END FUNCTION
+
+
+FUNCTION BookingSlotOf(record)
+    RETURN record.time_slot, OR record.slot IF time_slot does not exist
+END FUNCTION
+
+
+FUNCTION GetBookings()
+    SET records = GetRecords("bookings")
+    FOR EACH record IN records
+        IF record has missing fields
+           OR ParseDate(BookingDateOf(record)) == NONE
+           OR ParseTime(BookingSlotOf(record)) == NONE THEN
+            RAISE ERROR "Incompatible booking-file format."
+        ENDIF
+    ENDFOR
+    RETURN records
+END FUNCTION
+
+
+FUNCTION BookingFields(records)
+    IF records is NOT empty THEN
+        RETURN field names of first record
+    ENDIF
+    IF "bookings" file exists THEN
+        SET header = first line of file SPLIT BY "|"
+        IF "booking_id" IN header THEN
+            RETURN header
+        ENDIF
+    ENDIF
+    RETURN ["booking_id", "member_id", "facility_id", "date", "time_slot", "status"]
+END FUNCTION
+
+
+# ============================================================
+# AVAILABILITY CHECKING AND DOUBLE BOOKING PREVENTION
+# ============================================================
+
+FUNCTION IsSlotAvailable(facilityID, day, slot, excludeID = NONE)
+    FOR EACH record IN GetBookings()
+        IF record.booking_id == excludeID THEN
+            CONTINUE
+        ENDIF
+        IF IsCancelled(record) THEN
+            CONTINUE
+        ENDIF
+        IF record.facility_id == facilityID
+           AND date of record == day
+           AND start time of record == start time of slot THEN
+            RETURN FALSE
+        ENDIF
+    ENDFOR
+    RETURN TRUE
+END FUNCTION
+
+
+FUNCTION ChooseFacility()
+    SET facilities = ActiveFacilities()
+    IF facilities is empty THEN
+        DISPLAY "No active facilities available."
+        RETURN NONE
+    ENDIF
+
+    DISPLAY "AVAILABLE FACILITIES"
+    FOR EACH facility IN facilities
+        DISPLAY facility.facility_id, facility.name
+    ENDFOR
+
+    INPUT facilityID
+    CONVERT facilityID TO uppercase
+    SET selected = FindRecord(facilities, "facility_id", facilityID)
+    IF selected == NONE THEN
+        DISPLAY "Invalid facility ID."
+    ENDIF
+    RETURN selected
+END FUNCTION
+
+
+FUNCTION ChooseSlot()
+    DISPLAY "AVAILABLE TIME SLOTS"
+    FOR index = 1 TO count of TIME_SLOTS
+        DISPLAY index, TIME_SLOTS[index]
+    ENDFOR
+
+    INPUT choice
+    IF choice is NOT a number THEN
+        DISPLAY "Invalid choice."
+        RETURN NONE
+    ENDIF
+    IF choice < 1 OR choice > count of TIME_SLOTS THEN
+        DISPLAY "Invalid time slot."
+        RETURN NONE
+    ENDIF
+    RETURN TIME_SLOTS[choice]
+END FUNCTION
+
+
+FUNCTION ChooseDateAndSlot()
+    INPUT day (YYYY-MM-DD)
+    SET selectedDate = ParseDate(day)
+    IF selectedDate == NONE THEN
+        DISPLAY "Invalid date."
+        RETURN (NONE, NONE)
+    ENDIF
+    SET day = selectedDate IN format YYYY-MM-DD
+
+    SET slot = ChooseSlot()
+    IF slot == NONE THEN
+        RETURN (NONE, NONE)
+    ENDIF
+
+    IF NOT IsUpcoming(day, slot) THEN
+        DISPLAY "Please select a future date and time."
+        RETURN (NONE, NONE)
+    ENDIF
+    RETURN (day, slot)
+END FUNCTION
+
+
+# ============================================================
+# CREATE: FACILITY BOOKING
+# ============================================================
+
+FUNCTION MakeBooking(memberID)
+    DISPLAY "MAKE FACILITY BOOKING"
+    SET facility = ChooseFacility()
+    IF facility == NONE THEN
+        RETURN
+    ENDIF
+
+    SET (day, slot) = ChooseDateAndSlot()
+    IF day == NONE THEN
+        RETURN
+    ENDIF
+
+    IF NOT ValidateMembership(memberID, day) THEN
+        RETURN
+    ENDIF
+
+    IF NOT IsSlotAvailable(facility.facility_id, day, slot) THEN
+        DISPLAY "This facility is already booked."
+        RETURN
+    ENDIF
+
+    SET fields = BookingFields(GetBookings())
+    IF required fields are NOT in fields THEN
+        DISPLAY "Unsupported booking record format."
+        RETURN
+    ENDIF
+
+    SET bookingID = GENERATE new ID for "bookings"
+    SET newBooking = {
+        booking_id  : bookingID,
+        member_id   : memberID,
+        facility_id : facility.facility_id,
+        date        : day,
+        time_slot   : slot,
+        status      : "confirmed"
+    }
+    IF fields contains an unknown field THEN
+        DISPLAY "Unrecognised booking fields. Booking not saved."
+        RETURN
+    ENDIF
+
+    APPEND newBooking TO "bookings"
+    DISPLAY "Booking created successfully!"
+    DISPLAY bookingID, facility.name, day, slot
+END FUNCTION
+
+
+# ============================================================
+# FITNESS CLASS SCHEDULE
+# ============================================================
+
+FUNCTION NextClassDate(fitnessClass)
+    IF fitnessClass.day NOT IN WEEKDAYS THEN
+        RETURN NONE
+    ENDIF
+
+    SET daysAhead = (index of fitnessClass.day - index of today's weekday) MOD 7
+    SET classDate = today + daysAhead
+    SET classTime = ParseTime(fitnessClass.time_slot)
+    IF classTime == NONE THEN
+        RETURN NONE
+    ENDIF
+
+    IF (classDate + classTime) <= current date and time THEN
+        SET classDate = classDate + 7 days
+    ENDIF
+    RETURN classDate
+END FUNCTION
+
+
+FUNCTION DisplayClasses()
+    SET classes = ActiveClasses()
+    DISPLAY "AVAILABLE FITNESS CLASSES"
+    IF classes is empty THEN
+        DISPLAY "No active fitness classes."
+        RETURN empty list
+    ENDIF
+
+    FOR EACH item IN classes
+        SET registered = CALL Fitness.CountRegistered(item.class_id)
+        SET remaining = item.capacity - registered
+        IF remaining < 0 THEN
+            SET remaining = 0
+        ENDIF
+
+        DISPLAY item.class_id, item.name, item.day, item.time_slot, item.capacity, remaining
+        IF remaining > 0 THEN
+            DISPLAY "Status: AVAILABLE"
+        ELSE
+            DISPLAY "Status: FULL"
+        ENDIF
+    ENDFOR
+    RETURN classes
+END FUNCTION
+
+
+# ============================================================
+# CREATE: FITNESS CLASS REGISTRATION
+# ============================================================
+
+FUNCTION RegisterClass(memberID)
+    SET classes = DisplayClasses()
+    IF classes is empty THEN
+        RETURN
+    ENDIF
+
+    INPUT classID
+    CONVERT classID TO uppercase
+    SET selected = FindRecord(classes, "class_id", classID)
+    IF selected == NONE THEN
+        DISPLAY "Invalid class ID."
+        RETURN
+    ENDIF
+
+    SET classDate = NextClassDate(selected)
+    IF classDate == NONE THEN
+        DISPLAY "Invalid class schedule."
+        RETURN
+    ENDIF
+
+    IF NOT ValidateMembership(memberID, classDate) THEN
+        RETURN
+    ENDIF
+
+    # Fitness module checks capacity and duplicate registration
+    CALL Fitness.RegisterMemberForClass(memberID, classID)
+END FUNCTION
+
+
+# ============================================================
+# READ: FACILITIES AND FITNESS CLASSES
+# ============================================================
+
+FUNCTION ViewFacilitiesAndClasses(memberID)
+    DISPLAY "ACTIVE FACILITIES"
+    SET facilities = ActiveFacilities()
+    FOR EACH facility IN facilities
+        DISPLAY facility.facility_id, facility.name
+    ENDFOR
+
+    IF facilities is empty THEN
+        DISPLAY "No active facilities."
+    ELSE
+        INPUT facilityID (Enter to skip)
+        CONVERT facilityID TO uppercase
+        IF facilityID is NOT empty THEN
+            SET selected = FindRecord(facilities, "facility_id", facilityID)
+            IF selected == NONE THEN
+                DISPLAY "Invalid facility ID."
+            ELSE
+                SET (day, slot) = ChooseDateAndSlot()
+                IF day != NONE THEN
+                    IF IsSlotAvailable(facilityID, day, slot) THEN
+                        DISPLAY "Facility is available."
+                    ELSE
+                        DISPLAY "Facility is already booked."
+                    ENDIF
+                ENDIF
+            ENDIF
+        ENDIF
+    ENDIF
+
+    CALL DisplayClasses()
+END FUNCTION
+
+
+# ============================================================
+# VIEW PERSONAL UPCOMING BOOKINGS
+# ============================================================
+
+FUNCTION GetMyUpcomingBookings(memberID)
+    SET bookings = GetBookings()
+    SET facilities = GetRecords("facilities")
+    SET personal = empty list
+
+    DISPLAY "MY UPCOMING BOOKINGS"
+    FOR EACH record IN bookings
+        IF record.member_id != memberID THEN
+            CONTINUE
+        ENDIF
+        IF IsCancelled(record) THEN
+            CONTINUE
+        ENDIF
+        IF NOT IsUpcoming(BookingDateOf(record), BookingSlotOf(record)) THEN
+            CONTINUE
+        ENDIF
+
+        ADD record TO personal
+        SET name = facility name WHERE facility_id == record.facility_id
+        DISPLAY record.booking_id, name, date, time slot
+    ENDFOR
+
+    IF personal is empty THEN
+        DISPLAY "No upcoming bookings found."
+    ENDIF
+    RETURN personal
+END FUNCTION
+
+
+# ============================================================
+# UPDATE: OWN UPCOMING BOOKING
+# ============================================================
+
+FUNCTION UpdateMyBooking(memberID)
+    SET personal = GetMyUpcomingBookings(memberID)
+    IF personal is empty THEN
+        RETURN
+    ENDIF
+
+    INPUT bookingID
+    CONVERT bookingID TO uppercase
+    SET selected = FindRecord(personal, "booking_id", bookingID)
+    IF selected == NONE THEN
+        DISPLAY "Booking not found or access denied."
+        RETURN
+    ENDIF
+
+    SET (newDay, newSlot) = ChooseDateAndSlot()
+    IF newDay == NONE THEN
+        RETURN
+    ENDIF
+    IF NOT ValidateMembership(memberID, newDay) THEN
+        RETURN
+    ENDIF
+
+    # Own booking is excluded from the availability check
+    IF NOT IsSlotAvailable(selected.facility_id, newDay, newSlot, bookingID) THEN
+        DISPLAY "Facility is already booked."
+        RETURN
+    ENDIF
+
+    SET bookings = GetBookings()
+    FOR EACH record IN bookings
+        IF record.booking_id == bookingID AND record.member_id == memberID
+           AND NOT IsCancelled(record) AND record is upcoming THEN
+            SET record.date = newDay
+            SET record.time_slot = newSlot
+            WRITE bookings TO "bookings"
+            DISPLAY "Booking updated successfully!"
             RETURN
         ENDIF
     ENDFOR
-    INPUT type, rate
-    id = next facility ID
-    SAVE id, name, type, rate, "active" TO facilities.txt
-    OUTPUT "Facility added"
-END
+    DISPLAY "Booking no longer available for updating."
+END FUNCTION
 
-------------------------------------------------------------
-FUNCTION make_booking
-BEGIN
-    
-END
 
-------------------------------------------------------------
-FUNCTION register_class
-BEGIN
-    
-END
+# ============================================================
+# UPDATE: CONTACT DETAILS
+# ============================================================
 
-------------------------------------------------------------
-FUNCTION view_facilities_and_classes
-BEGIN
-    
-END
+FUNCTION UpdateContact(memberID)
+    SET members = GetRecords("members")
+    SET member = FindRecord(members, "member_id", memberID)
+    IF member == NONE THEN
+        DISPLAY "Member not found."
+        RETURN
+    ENDIF
 
-------------------------------------------------------------
-FUNCTION update_my_booking
-BEGIN
-    
-END
+    DISPLAY member.name, member.phone, member.email
+    INPUT phone (Enter to keep)
+    INPUT email (Enter to keep)
 
-------------------------------------------------------------
-FUNCTION update_contact
-BEGIN
-    
-END
+    IF phone is NOT empty THEN
+        IF phone is NOT digits only OR length(phone) < 7 OR length(phone) > 15 THEN
+            DISPLAY "Invalid phone number."
+            RETURN
+        ENDIF
+    ENDIF
+    IF email is NOT empty THEN
+        IF email does NOT have exactly one "@"
+           OR there is no "." after "@"
+           OR there is no text before "@"
+           OR email contains a space THEN
+            DISPLAY "Invalid email address."
+            RETURN
+        ENDIF
+    ENDIF
 
-------------------------------------------------------------
-FUNCTION cancel_my_booking
-BEGIN
-    
-END
+    IF phone is NOT empty THEN
+        SET member.phone = phone
+    ENDIF
+    IF email is NOT empty THEN
+        SET member.email = email
+    ENDIF
+    IF phone is empty AND email is empty THEN
+        DISPLAY "No changes made."
+        RETURN
+    ENDIF
 
-------------------------------------------------------------
-FUNCTION cancel_my_registration
-BEGIN
-    
-END
+    WRITE members TO "members"
+    DISPLAY "Contact details updated successfully!"
+END FUNCTION
 
-------------------------------------------------------------
-FUNCTION my_history
-BEGIN
-    
-END
 
-------------------------------------------------------------
-FUNCTION menu
-BEGIN
-    
-END
+# ============================================================
+# DELETE: CANCEL OWN FACILITY BOOKING
+# ============================================================
+
+FUNCTION CancelMyBooking(memberID)
+    SET personal = GetMyUpcomingBookings(memberID)
+    IF personal is empty THEN
+        RETURN
+    ENDIF
+
+    INPUT bookingID
+    CONVERT bookingID TO uppercase
+    SET selected = FindRecord(personal, "booking_id", bookingID)
+    IF selected == NONE THEN
+        DISPLAY "Booking not found or access denied."
+        RETURN
+    ENDIF
+
+    INPUT confirm (Y/N)
+    IF confirm != "Y" THEN
+        DISPLAY "Cancellation aborted."
+        RETURN
+    ENDIF
+
+    SET bookings = GetBookings()
+    FOR EACH record IN bookings
+        IF record.booking_id == bookingID AND record.member_id == memberID
+           AND NOT IsCancelled(record) AND record is upcoming THEN
+            SET record.status = "cancelled"
+            WRITE bookings TO "bookings"
+            DISPLAY "Booking cancelled successfully!"
+            RETURN
+        ENDIF
+    ENDFOR
+    DISPLAY "Booking no longer available for cancellation."
+END FUNCTION
+
+
+# ============================================================
+# DELETE: CANCEL FITNESS CLASS REGISTRATION
+# ============================================================
+
+FUNCTION CancelMyRegistration(memberID)
+    SET registrations = GetRecords("registrations")
+    SET classes = GetRecords("classes")
+    SET personal = empty list
+
+    DISPLAY "MY CLASS REGISTRATIONS"
+    FOR EACH registration IN registrations
+        IF registration.member_id != memberID THEN
+            CONTINUE
+        ENDIF
+        IF registration.attendance != "pending" THEN
+            CONTINUE
+        ENDIF
+
+        SET fitnessClass = FindRecord(classes, "class_id", registration.class_id)
+        IF fitnessClass != NONE AND fitnessClass.status == "active"
+           AND NextClassDate(fitnessClass) != NONE THEN
+            ADD registration TO personal
+            DISPLAY registration.reg_id, fitnessClass.name, fitnessClass.day, fitnessClass.time_slot
+        ENDIF
+    ENDFOR
+
+    IF personal is empty THEN
+        DISPLAY "No cancellable class registrations."
+        RETURN
+    ENDIF
+
+    INPUT regID
+    CONVERT regID TO uppercase
+    SET selected = FindRecord(personal, "reg_id", regID)
+    IF selected == NONE THEN
+        DISPLAY "Registration not found or access denied."
+        RETURN
+    ENDIF
+
+    INPUT confirm (Y/N)
+    IF confirm != "Y" THEN
+        DISPLAY "Cancellation aborted."
+        RETURN
+    ENDIF
+
+    IF CALL Fitness.RemoveRegistration(regID) == TRUE THEN
+        DISPLAY "Class registration cancelled successfully!"
+    ELSE
+        DISPLAY "Cancellation failed."
+    ENDIF
+END FUNCTION
+
+
+# ============================================================
+# REPORT: PERSONAL HISTORY
+# ============================================================
+
+FUNCTION MyHistory(memberID)
+    SET member        = FIND record IN "members" WHERE member_id == memberID
+    SET bookings      = GetBookings()
+    SET registrations = GetRecords("registrations")
+    SET facilities    = GetRecords("facilities")
+    SET classes       = GetRecords("classes")
+
+    DISPLAY "PERSONAL HISTORY REPORT"
+    IF member != NONE THEN
+        DISPLAY member.name
+    ENDIF
+    DISPLAY memberID
+
+    # Facility bookings
+    SET totalBookings = 0
+    FOR EACH record IN bookings
+        IF record.member_id == memberID THEN
+            SET totalBookings = totalBookings + 1
+            SET name = facility name WHERE facility_id == record.facility_id
+            DISPLAY record.booking_id, name, date, time slot, record.status
+        ENDIF
+    ENDFOR
+    IF totalBookings == 0 THEN
+        DISPLAY "No booking history found."
+    ENDIF
+
+    # Fitness classes
+    SET totalClasses = 0
+    FOR EACH registration IN registrations
+        IF registration.member_id == memberID THEN
+            SET totalClasses = totalClasses + 1
+            SET fitnessClass = FindRecord(classes, "class_id", registration.class_id)
+            DISPLAY registration.reg_id
+            IF fitnessClass != NONE THEN
+                DISPLAY fitnessClass.name, fitnessClass.day, fitnessClass.time_slot
+            ENDIF
+            DISPLAY registration.reg_date, registration.attendance
+        ENDIF
+    ENDFOR
+    IF totalClasses == 0 THEN
+        DISPLAY "No class history found."
+    ENDIF
+
+    DISPLAY "Total Facility Bookings:", totalBookings
+    DISPLAY "Total Class Registrations:", totalClasses
+END FUNCTION
+
+
+# ============================================================
+# MAIN MEMBER MENU
+# ============================================================
+
+FUNCTION Menu(user)
+    SET memberID = user.linked_id
+    SET actions = {
+        "1" : ("Book a facility", MakeBooking),
+        "2" : ("Register for a fitness class", RegisterClass),
+        "3" : ("View facilities & classes", ViewFacilitiesAndClasses),
+        "4" : ("Update my booking", UpdateMyBooking),
+        "5" : ("Update my contact details", UpdateContact),
+        "6" : ("Cancel my booking", CancelMyBooking),
+        "7" : ("Cancel class registration", CancelMyRegistration),
+        "8" : ("My booking & class history", MyHistory)
+    }
+    WHILE TRUE
+        DISPLAY "MEMBER AREA"
+        DISPLAY user.username, memberID
+        FOR EACH (key, label) IN actions
+            DISPLAY key, label
+        ENDFOR
+        DISPLAY "0. Logout"
+        INPUT choice
+        IF choice == "0" THEN
+            DISPLAY "Logged out successfully."
+            RETURN
+        ELSE IF choice IN actions THEN
+            TRY
+                CALL actions[choice].function(memberID)
+            CATCH error
+                DISPLAY "Unable to complete operation:", error
+            ENDTRY
+            PAUSE
+        ELSE
+            DISPLAY "Invalid choice. Please try again."
+        ENDIF
+    ENDWHILE
+END FUNCTION
+
+END PROGRAM
