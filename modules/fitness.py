@@ -3,14 +3,16 @@ Fitness Instructor module
 Owner: Maxim Kalinin (TP082468)
 Files: classes.txt, registrations.txt (main); reads members.txt.
 """
-from project_python import file_handler as fh
-from project_python import validation as v
+from common import file_handler as fh
+from common import validation as v
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+MAX_CAPACITY = 50
 
 
-# ---------- INTERFACE (other modules call these - implement FIRST, don't rename) ----------
+# ---------- INTERFACE (other modules call these - don't rename) ----------
 def count_registered(class_id):
+    """Number of registrations for this class."""
     registrations = fh.read_records("registrations")
 
     count = 0
@@ -20,12 +22,14 @@ def count_registered(class_id):
             count += 1
 
     return count
-    """Number of registrations for this class."""
-    # TODO
-    return 0
 
 
 def register_member_for_class(member_id, class_id):
+    """Checks: class exists & active, membership active (not expired), not already
+    registered, count_registered < capacity (Fitness class capacity checking).
+    Saves to registrations.txt (attendance = 'pending'). Returns reg_id or None.
+    Used by this module AND member.py."""
+    from modules import membership  # imported here to avoid circular imports
 
     # Find class
     fitness_class = fh.find_by_id("classes", class_id)
@@ -45,8 +49,9 @@ def register_member_for_class(member_id, class_id):
         print("Member not found.")
         return None
 
-    if member["status"] != "active":
-        print("Membership is not active.")
+    # Membership expiry validation
+    if not membership.is_membership_active(member_id):
+        print("Membership is not active or has expired.")
         return None
 
     # Check duplicate registration
@@ -76,20 +81,13 @@ def register_member_for_class(member_id, class_id):
 
     fh.append_record("registrations", new_registration)
 
-    print("Member registered successfully!")
+    print("Member registered successfully! Registration ID:", reg_id)
 
     return reg_id
-    """Checks: class exists & active, membership active, not already registered,
-    count_registered < capacity (Fitness class capacity checking).
-    Save to registrations.txt (attendance = 'pending'). Return reg_id or None.
-    Used by this module AND member.py."""
-    # TODO
-    print("TODO: register_member_for_class")
-    return None
 
 
 def remove_registration(reg_id):
-
+    """Delete a registration. Return True/False. Used by this module AND member.py."""
     registrations = fh.read_records("registrations")
 
     for registration in registrations:
@@ -102,10 +100,6 @@ def remove_registration(reg_id):
             return True
 
     return False
-    """Delete a registration. Return True/False. Used by this module AND member.py."""
-    # TODO
-    print("TODO: remove_registration")
-    return False
 
 
 # ---------- MENU ACTIONS ----------
@@ -113,7 +107,7 @@ def add_class(user):
     name = v.get_text("Enter class name: ")
     day = v.get_choice("Choose day: ", DAYS)
     time = v.get_choice("Choose time: ", v.TIME_SLOTS)
-    capacity = v.get_int("Enter capacity: ", 1)
+    capacity = v.get_int("Enter capacity: ", 1, MAX_CAPACITY)
 
     class_id = fh.generate_id("classes")
     instructor_id = user["user_id"]
@@ -130,28 +124,23 @@ def add_class(user):
 
     fh.append_record("classes", new_class)
 
-    print("Fitness class added successfully!")
-    """TODO: name, day (DAYS), time slot (v.TIME_SLOTS), capacity; instructor_id = user['user_id']."""
-    print("TODO: add_class")
+    print("Fitness class", class_id, "added successfully!")
 
 
 def register_member_menu(user):
-    member_id = v.get_text("Enter member ID: ")
-    class_id = v.get_text("Enter class ID: ")
+    member_id = v.get_text("Enter member ID: ").upper()
+    class_id = v.get_text("Enter class ID: ").upper()
 
     result = register_member_for_class(member_id, class_id)
 
     if result is None:
         print("Registration failed.")
         return False
-    else:
-        print(f"Registration successful! Registration ID: {result}")
     return True
-    print("TODO: ask member id + class id -> register_member_for_class")
 
 
 def record_attendance(user):
-    reg_id = v.get_text("Enter registration ID: ")
+    reg_id = v.get_text("Enter registration ID: ").upper()
 
     registration = fh.find_by_id("registrations", reg_id)
 
@@ -170,8 +159,6 @@ def record_attendance(user):
     fh.write_records("registrations", registrations)
 
     print("Attendance updated successfully!")
-    """TODO: pick class, for each registration set attendance present/absent."""
-    print("TODO: record_attendance")
 
 
 def view_classes(user):
@@ -190,12 +177,10 @@ def view_classes(user):
             f"{registered}/{fitness_class['capacity']} registered | "
             f"{fitness_class['status']}"
         )
-    """TODO: list classes with 'registered / capacity'."""
-    print("TODO: view_classes")
 
 
 def view_participants(user):
-    class_id = v.get_text("Enter class ID: ")
+    class_id = v.get_text("Enter class ID: ").upper()
 
     fitness_class = fh.find_by_id("classes", class_id)
 
@@ -210,15 +195,18 @@ def view_participants(user):
         if registration["class_id"] == class_id:
             count += 1
             member = fh.find_by_id("members", registration["member_id"])
-            print(f"{member['name']} - {registration['attendance']}")
+            if member is None:
+                name = registration["member_id"] + " (member not found)"
+            else:
+                name = member["name"]
+            print(f"{registration['reg_id']} | {name} - {registration['attendance']}")
 
     if count == 0:
         print("No participants registered for this class.")
-    print("TODO: view_participants of a class")
 
 
 def update_class(user):
-    class_id = v.get_text("Enter class ID: ")
+    class_id = v.get_text("Enter class ID: ").upper()
 
     fitness_class = fh.find_by_id("classes", class_id)
 
@@ -228,7 +216,7 @@ def update_class(user):
 
     new_day = v.get_choice("Choose day: ", DAYS)
     new_time = v.get_choice("Choose time: ", v.TIME_SLOTS)
-    new_capacity = v.get_int("Enter capacity: ", 1)
+    new_capacity = v.get_int("Enter capacity: ", 1, MAX_CAPACITY)
 
     registered = count_registered(class_id)
 
@@ -248,12 +236,10 @@ def update_class(user):
 
     print("Fitness class updated successfully!")
     return True
-    """TODO: change day / time / capacity (capacity can't go below count_registered)."""
-    print("TODO: update_class")
 
 
 def delete_class(user):
-    class_id = v.get_text("Enter class ID: ")
+    class_id = v.get_text("Enter class ID: ").upper()
 
     fitness_class = fh.find_by_id("classes", class_id)
 
@@ -277,30 +263,22 @@ def delete_class(user):
             return True
 
     return False
-    """TODO: BLOCK if count_registered(class_id) > 0."""
-    print("TODO: delete_class")
 
 
 def remove_member_from_class(user):
-    member_id = v.get_text("Enter member ID: ")
-    class_id = v.get_text("Enter class ID: ")
+    member_id = v.get_text("Enter member ID: ").upper()
+    class_id = v.get_text("Enter class ID: ").upper()
 
     registrations = fh.read_records("registrations")
-    removed = False
 
     for registration in registrations:
         if (registration["member_id"] == member_id
                 and registration["class_id"] == class_id):
-            registrations.remove(registration)
-            removed = True
-            break
+            remove_registration(registration["reg_id"])
+            print("Member removed from class successfully!")
+            return
 
-    if removed:
-        fh.write_records("registrations", registrations)
-        print("Member removed from class successfully!")
-    else:
-        print("Registration not found.")
-    print("TODO: remove_member_from_class -> remove_registration")
+    print("Registration not found.")
 
 
 def attendance_report(user):
@@ -336,8 +314,6 @@ def attendance_report(user):
         print(f"Present: {present}")
         print(f"Absent: {absent}")
         print(f"Attendance rate: {attendance_rate:.1f}%")
-    """TODO: per class: registered, present, absent, attendance %."""
-    print("TODO: attendance_report")
 
 
 def menu(user):

@@ -34,6 +34,8 @@ Test logins (from `data/users.txt`):
 | Fitness Instructor | instructor | fit123 |
 | Member | ali | ali123 |
 
+Members registered by the Membership Officer log in with their **email** as username.
+
 ## Structure
 
 ```

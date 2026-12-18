@@ -2,173 +2,245 @@
 Booking Officer module
 Owner: Vepa Garayev (TP194657)
 Files: bookings.txt (main); reads facilities.txt, members.txt.
+bookings.txt: booking_id|member_id|facility_id|date|time_slot|status   (status: booked / cancelled)
 """
 from common import file_handler as fh
 from common import validation as v
 
-
-from datetime import datetime
-from pathlib import Path
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-USER_FILE = BASE_DIR / "data" / "users.txt"
-BOOKINGS_FILE = BASE_DIR / "data" / "bookings.txt"
-
-facilities = [
-    '1. Badminton Court',
-    '2. Basketball Court',
-    '3. Fitness rooms',
-    '4. Exercise classes',
-]
-
-booking_times = [
-    '1. 9am-10am',
-    '2. 10am-11am',
-    '3. 11am-12pm',
-    '4. 12pm-1pm',
-    '5. 1pm-2pm',
-    '6. 2pm-3pm',
-    '7. 3pm-4pm',
-    '8. 4pm-5pm',
-    '9. 5pm-6pm',
-    '10. 6pm-7pm',
-    '11. 7pm-8pm',
-    '12. 8pm-9pm',
-]
+BOOKING_FIELDS = ["booking_id", "member_id", "facility_id", "date", "time_slot", "status"]
 
 
-def _get_lines():
-    if not BOOKINGS_FILE.exists():
-        return []
-    with open(BOOKINGS_FILE, 'r', encoding='utf-8') as f:
-        return [line.strip() for line in f if line.strip()]
+# ---------- INTERFACE (other modules call these - don't rename) ----------
+def is_slot_available(facility_id, date, time_slot, exclude_id=None):
+    """True if the facility is active and has no 'booked' booking for the same date + time slot.
+    (Automatic availability checking + double booking prevention.)"""
+    facility = fh.find_by_id("facilities", facility_id)
+    if facility is None or facility["status"] != "active":
+        return False
+    for b in fh.read_records("bookings"):
+        if b["booking_id"] == exclude_id:
+            continue
+        if (b["status"] == "booked" and b["facility_id"] == facility_id
+                and b["date"] == date and b["time_slot"] == time_slot):
+            return False
+    return True
 
 
+def has_active_bookings(member_id=None, facility_id=None):
+    """True if this member or facility has a 'booked' booking from today onwards.
+    Used by admin.delete_facility and membership.deactivate_member."""
+    today = v.today()
+    for b in fh.read_records("bookings"):
+        if b["status"] != "booked" or b["date"] < today:
+            continue
+        if member_id is not None and b["member_id"] == member_id:
+            return True
+        if facility_id is not None and b["facility_id"] == facility_id:
+            return True
+    return False
+
+
+# ---------- helpers ----------
+def choose_facility():
+    """Show active facilities and return the chosen facility_id, or None."""
+    facilities = []
+    for f in fh.read_records("facilities"):
+        if f["status"] == "active":
+            facilities.append(f)
+    if len(facilities) == 0:
+        print("No active facilities.")
+        return None
+    v.print_table(facilities, ["facility_id", "name", "type", "rate_per_hour"])
+    facility_id = v.get_text("Facility ID: ").upper()
+    for f in facilities:
+        if f["facility_id"] == facility_id:
+            return facility_id
+    print("Facility not found or not active.")
+    return None
+
+
+def ask_future_date():
+    date = v.get_date("Date")
+    if date < v.today():
+        print("Date cannot be in the past.")
+        return None
+    return date
+
+
+def find_booked(booking_id, bookings):
+    for b in bookings:
+        if b["booking_id"] == booking_id and b["status"] == "booked":
+            return b
+    return None
+
+
+# ---------- CREATE ----------
 def create_booking(user):
-    username = user['username']
-    user_id = user.get('user_id') or user.get('id') or ''
+    print("\n[Process facility booking]")
+    from modules import membership  # imported here to avoid circular imports
 
-    print(facilities)
-    facility_choice = int(input('Enter your facility choice (1-4): '))
-    if facility_choice < 1 or facility_choice > 4:
-        print('Invalid facility choice. Please try again.')
+    member_id = v.get_text("Member ID: ").upper()
+    if fh.find_by_id("members", member_id) is None:
+        print("Member not found.")
+        return
+    if not membership.is_membership_active(member_id):
+        print("Membership is not active or has expired.")
         return
 
-    print(booking_times)
-    booking_time_choice = int(input('Enter your booking time choice (1-12): '))
-    if booking_time_choice < 1 or booking_time_choice > 12:
-        print('Invalid booking time choice. Please try again.')
+    facility_id = choose_facility()
+    if facility_id is None:
+        return
+    date = ask_future_date()
+    if date is None:
+        return
+    time_slot = v.get_choice("Time slot: ", v.TIME_SLOTS)
+
+    if not is_slot_available(facility_id, date, time_slot):
+        print("This facility is already booked for the selected date and time.")
         return
 
-    lines = _get_lines()
-    for i in lines:
-        parts = i.split('|')
-        if len(parts) >= 5 and parts[3] == str(facility_choice) and parts[4] == str(booking_time_choice):
-            print('This facility is already booked for the selected time. Please try again.')
-            return
+    new_booking = {
+        "booking_id": fh.generate_id("bookings"),
+        "member_id": member_id,
+        "facility_id": facility_id,
+        "date": date,
+        "time_slot": time_slot,
+        "status": "booked",
+    }
+    fh.append_record("bookings", new_booking)
+    print("Booking", new_booking["booking_id"], "created successfully.")
 
-    fc2=facilities[facility_choice-1].split('. ')[1]
-    tc2=booking_times[booking_time_choice-1].split('. ')[1]
-    book_time = datetime.now().strftime('%d-%m-%Y %H:%M:%S')
-    booking_cycle = len(lines)
-    BOOKINGS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(BOOKINGS_FILE, 'a', encoding='utf-8') as file:
-        booking_cycle += 1
-        file.write(f'B{booking_cycle}|{user_id}|{username}|{fc2}|{tc2}|{book_time}\n')
-        print(f'Booking created successfully for {username} at {book_time}.')
 
+# ---------- READ ----------
 def read_bookings():
-    lines = _get_lines()
-    if not lines:
-        print('No bookings found.')
-    else:
-        print('Bookings:')
-        for line in lines:
-            booking_details = line
-            print(booking_details)
+    print("\n[All bookings]")
+    v.print_table(fh.read_records("bookings"), BOOKING_FIELDS)
 
+
+def view_availability():
+    print("\n[Facility availability]")
+    facility_id = choose_facility()
+    if facility_id is None:
+        return
+    date = v.get_date("Date")
+    print(f"\nAvailability of {facility_id} on {date}:")
+    for slot in v.TIME_SLOTS:
+        if is_slot_available(facility_id, date, slot):
+            print(" ", slot, "FREE")
+        else:
+            print(" ", slot, "BOOKED")
+
+
+def search_bookings():
+    print("\n[Search bookings]")
+    keyword = v.get_text("Member ID, facility ID or date: ").upper()
+    results = []
+    for b in fh.read_records("bookings"):
+        if keyword in (b["member_id"], b["facility_id"], b["date"], b["booking_id"]):
+            results.append(b)
+    v.print_table(results, BOOKING_FIELDS)
+
+
+# ---------- UPDATE ----------
 def update_booking(user):
-    lines = _get_lines()
-    if not lines:
-        print('No bookings found.')
-    else:
-        print('Bookings:')
-        for line in lines:
-            booking_details = line
-            print(booking_details)
-        update_choice=int(input('Which line do you want to update?'))
-        for i in range(1, len(lines)+1):
-            if update_choice==i:
-                print('You have selected line', i)
-                print('Booking details:', lines[i-1])
+    print("\n[Update booking]")
+    bookings = fh.read_records("bookings")
+    booked = []
+    for b in bookings:
+        if b["status"] == "booked":
+            booked.append(b)
+    v.print_table(booked, BOOKING_FIELDS)
+    if len(booked) == 0:
+        return
 
-        print(facilities)    
-        new_facility_choice = int(input('Enter your new facility choice (1-4): '))
-        nfc2=facilities[new_facility_choice-1].split('. ')[1]
-        if new_facility_choice < 1 or new_facility_choice > 4:
-            print('Invalid facility choice. Please try again.')
-            return
+    booking = find_booked(v.get_text("Booking ID: ").upper(), bookings)
+    if booking is None:
+        print("Booking not found.")
+        return
 
-        print(booking_times)    
-        new_time_choice = int(input('Enter your new booking time choice (1-12): '))
-        ntc2=booking_times[new_time_choice-1].split('. ')[1]
-        if new_time_choice < 1 or new_time_choice > 12:
-            print('Invalid booking time choice. Please try again.')
-            return
+    new_date = ask_future_date()
+    if new_date is None:
+        return
+    new_slot = v.get_choice("New time slot: ", v.TIME_SLOTS)
 
-        idx=update_choice-1
-        parts=lines[idx].split('|')
-        booking_id=parts[0]        
-        username = user['username']
-        user_id = user.get('user_id') or user.get('id') or ''
-        book_time = datetime.now().strftime('%d-%m-%Y %H:%M:%S')
-        with open(BOOKINGS_FILE, 'w', encoding='utf-8') as file:
-            print('Booking updated successfully.')
-            for k in range(len(lines)):
-                if k!= idx:
-                    file.write(lines[k] + '\n')
-            file.write(f'{booking_id}|{user_id}|{username}|{nfc2}|{ntc2}|{book_time}\n')
+    if not is_slot_available(booking["facility_id"], new_date, new_slot, booking["booking_id"]):
+        print("This facility is already booked for the selected date and time.")
+        return
 
+    booking["date"] = new_date
+    booking["time_slot"] = new_slot
+    fh.write_records("bookings", bookings)
+    print("Booking", booking["booking_id"], "updated successfully.")
+
+
+# ---------- DELETE ----------
 def delete_booking():
-    lines = _get_lines()
-    if not lines:
-        print('No bookings found.')
-    else:
-        print('Bookings:')
-        for line in lines:
-            booking_details = line
-            print(booking_details)
-        delete_choice=int(input('Which line do you want to delete?'))
-        for i in range(1, len(lines)+1):
-            if delete_choice==i:
-                print('You have selected line', i)
-                print('Booking details:', lines[i-1])
-                confirm=input('Are you sure you want to delete this booking? (y/n): ')
-                if confirm.lower()=='y':
-                    with open(BOOKINGS_FILE, 'w', encoding='utf-8') as file:
-                        for j in range(len(lines)):
-                            if j!= delete_choice-1:
-                                file.write(lines[j] + '\n')
-                    print('Booking deleted successfully.')
+    print("\n[Cancel booking]")
+    bookings = fh.read_records("bookings")
+    booking = find_booked(v.get_text("Booking ID: ").upper(), bookings)
+    if booking is None:
+        print("Booking not found or already cancelled.")
+        return
+    if not v.confirm("Cancel booking " + booking["booking_id"] + "?"):
+        print("Booking cancellation aborted.")
+        return
+    booking["status"] = "cancelled"  # time slot becomes free again
+    fh.write_records("bookings", bookings)
+    print("Booking cancelled. The time slot is now free.")
+
+
+# ---------- REPORT ----------
+def booking_report():
+    bookings = fh.read_records("bookings")
+    print("\n========== BOOKING REPORT ==========")
+
+    print("\nBy facility:")
+    rows = []
+    for f in fh.read_records("facilities"):
+        booked = cancelled = 0
+        for b in bookings:
+            if b["facility_id"] == f["facility_id"]:
+                if b["status"] == "booked":
+                    booked += 1
                 else:
-                    print('Booking deletion cancelled.')
+                    cancelled += 1
+        rows.append({"facility": f["name"], "booked": booked, "cancelled": cancelled})
+    v.print_table(rows, ["facility", "booked", "cancelled"])
+
+    print("\nBy date (booked only):")
+    dates = {}
+    for b in bookings:
+        if b["status"] == "booked":
+            dates[b["date"]] = dates.get(b["date"], 0) + 1
+    rows = []
+    for date in sorted(dates):
+        rows.append({"date": date, "bookings": dates[date]})
+    v.print_table(rows, ["date", "bookings"])
 
 
 def menu(user):
+    actions = {
+        "1": ("Process facility booking", create_booking),
+        "2": ("View all bookings", read_bookings),
+        "3": ("View facility availability", view_availability),
+        "4": ("Search bookings", search_bookings),
+        "5": ("Update booking", update_booking),
+        "6": ("Cancel booking", delete_booking),
+        "7": ("Booking report (facility / date)", booking_report),
+    }
     while True:
-        print('\nWelcome to the Booking Page!')
-        print(' 1. Create a booking \n 2. Read \n 3. Update \n 4. Delete \n 0. Back')
-        user_process_input = int(input('Which process do you want to do? '))
-
-        if user_process_input == 1:
-            create_booking(user)
-        elif user_process_input == 2:
-            read_bookings()
-        elif user_process_input == 3:
-            update_booking(user)
-        elif user_process_input == 4:
-            delete_booking()
-        elif user_process_input == 0:
-            break
+        print("\n--- Booking Officer ---")
+        for key, (label, _) in actions.items():
+            print(f"{key}. {label}")
+        print("0. Logout")
+        choice = input("Choose: ").strip()
+        if choice == "0":
+            return
+        if choice in actions:
+            if choice in ("1", "5"):
+                actions[choice][1](user)
+            else:
+                actions[choice][1]()
+            v.pause()
         else:
-            print('Invalid selection.')
+            print("Invalid choice.")

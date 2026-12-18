@@ -353,7 +353,7 @@ def make_booking(member_id):
         "facility_id": facility_id,
         date_field: day,
         slot_field: slot,
-        "status": "confirmed",
+        "status": "booked",
         "created_by": member_id,
         "created_date": date.today().isoformat()
     }

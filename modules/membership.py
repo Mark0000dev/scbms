@@ -231,6 +231,13 @@ def update_member():
             if before_at == "" or "." not in after_at:
                 print("Invalid email. Example: araz@gmail.com")
                 continue
+            email_taken = any(
+                m["email"].lower() == email.lower() and m["member_id"] != target["member_id"]
+                for m in members
+            )
+            if email_taken:
+                print("Email is already registered. Enter a different email.")
+                continue
             target["email"] = email
             break
 
@@ -410,8 +417,5 @@ def menu(user):
         if choice in actions:
             actions[choice][1]()
             v.pause()
-        else:
-            print("Invalid choice.")
-
         else:
             print("Invalid choice.")
