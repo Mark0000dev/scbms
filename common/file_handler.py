@@ -55,10 +55,12 @@ def append_record(name, record):
 def find_by_id(name, record_id):
     # returns the record or None
     id_field = FIELDS[name][0]
-    for record in read_records(name):
-        if record[id_field] == record_id:
-            return record
-    return None
+    try:
+        for record in read_records(name):
+            if record[id_field] == record_id:
+                return record
+    except:
+        print("  Wrong ID. Couldn't find")
 
 
 def generate_id(name):

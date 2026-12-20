@@ -1,2 +1,3 @@
 M001|Ali Hassan|0123456789|ali@mail.com|Yearly|2026-01-10|2027-01-10|active
 M002|Sara Tan|0198765432|sara@mail.com|Monthly|2026-10-01|2026-10-31|active
+M003|Mark Bakulin|+79806403449|mark@gmail.com|Yearly|2026-12-20|2027-12-20|active

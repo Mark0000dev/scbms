@@ -6,6 +6,7 @@ bookings.txt: booking_id|member_id|facility_id|date|time_slot|status   (status: 
 """
 from common import file_handler as fh
 from common import validation as v
+from datetime import datetime
 
 BOOKING_FIELDS = ["booking_id", "member_id", "facility_id", "date", "time_slot", "status"]
 
@@ -94,6 +95,11 @@ def create_booking(user):
     if date is None:
         return
     time_slot = v.get_choice("Time slot: ", v.TIME_SLOTS)
+    selected_slot = time_slot.split('-')[0]
+
+    if (date == v.today()) and (selected_slot <= datetime.now().strftime("%H:%M")):
+        print('This facility has already passed. Please choose a later time.')
+        return
 
     if not is_slot_available(facility_id, date, time_slot):
         print("This facility is already booked for the selected date and time.")
@@ -162,6 +168,11 @@ def update_booking(user):
     if new_date is None:
         return
     new_slot = v.get_choice("New time slot: ", v.TIME_SLOTS)
+    selected_slot = new_slot.split('-')[0]
+
+    if (new_date == v.today()) and (selected_slot <= datetime.now().strftime("%H:%M")):
+        print('This facility has already passed. Please choose a later time.')
+        return
 
     if not is_slot_available(booking["facility_id"], new_date, new_slot, booking["booking_id"]):
         print("This facility is already booked for the selected date and time.")
