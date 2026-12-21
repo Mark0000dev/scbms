@@ -5,100 +5,415 @@ Role:   Fitness Instructor
 Module: modules/fitness.py
 ============================================================
 
+CONSTANT DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday",
+                 "Friday", "Saturday", "Sunday"]
+CONSTANT MAX_CAPACITY = 50
+
 Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
           FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
 
-EXAMPLE (how to write it):
-
-FUNCTION add_facility
+------------------------------------------------------------
+FUNCTION count_registered(class_id)
 BEGIN
-    INPUT name
-    FOR each facility IN facilities.txt
-        IF facility name = name THEN
-            OUTPUT "Facility already exists"
+    READ all registrations FROM registrations.txt
+    count = 0
+
+    FOR each registration IN registrations
+        IF registration class_id = class_id THEN
+            count = count + 1
+        ENDIF
+    ENDFOR
+
+    RETURN count
+END
+
+------------------------------------------------------------
+FUNCTION register_member_for_class(member_id, class_id)
+BEGIN
+    READ class WITH class_id FROM classes.txt
+
+    IF class does not exist THEN
+        OUTPUT "Class not found."
+        RETURN None
+    ENDIF
+
+    IF class status is not "active" THEN
+        OUTPUT "This class is not active."
+        RETURN None
+    ENDIF
+
+    READ member WITH member_id FROM members.txt
+
+    IF member does not exist THEN
+        OUTPUT "Member not found."
+        RETURN None
+    ENDIF
+
+    CHECK whether the member's membership is active
+    IF membership is inactive or has expired THEN
+        OUTPUT "Membership is not active or has expired."
+        RETURN None
+    ENDIF
+
+    READ all registrations FROM registrations.txt
+
+    FOR each registration IN registrations
+        IF registration member_id = member_id
+           AND registration class_id = class_id THEN
+            OUTPUT "Member is already registered."
+            RETURN None
+        ENDIF
+    ENDFOR
+
+    registered = count_registered(class_id)
+
+    IF registered >= class capacity THEN
+        OUTPUT "Class is full."
+        RETURN None
+    ENDIF
+
+    GENERATE a new registration ID
+
+    SET registration data:
+        reg_id = generated registration ID
+        class_id = class_id
+        member_id = member_id
+        reg_date = today's date
+        attendance = "pending"
+
+    SAVE new registration TO registrations.txt
+
+    OUTPUT "Member registered successfully!"
+    OUTPUT registration ID
+
+    RETURN registration ID
+END
+
+------------------------------------------------------------
+FUNCTION remove_registration(reg_id)
+BEGIN
+    READ all registrations FROM registrations.txt
+
+    FOR each registration IN registrations
+        IF registration reg_id = reg_id THEN
+            REMOVE registration FROM registrations
+            SAVE updated registrations TO registrations.txt
+            RETURN True
+        ENDIF
+    ENDFOR
+
+    RETURN False
+END
+
+------------------------------------------------------------
+FUNCTION add_class(user)
+BEGIN
+    INPUT class name
+    INPUT day FROM DAYS
+    INPUT time slot FROM available time slots
+    INPUT capacity BETWEEN 1 AND MAX_CAPACITY
+
+    GENERATE a new class ID
+    instructor_id = user user_id
+
+    SET class data:
+        class_id = generated class ID
+        name = entered class name
+        instructor_id = instructor_id
+        day = selected day
+        time_slot = selected time slot
+        capacity = entered capacity
+        status = "active"
+
+    SAVE new class TO classes.txt
+
+    OUTPUT "Fitness class added successfully!"
+    OUTPUT class ID
+END
+
+------------------------------------------------------------
+FUNCTION register_member_menu(user)
+BEGIN
+    INPUT member ID
+    CONVERT member ID TO UPPERCASE
+
+    INPUT class ID
+    CONVERT class ID TO UPPERCASE
+
+    result = register_member_for_class(member ID, class ID)
+
+    IF result = None THEN
+        OUTPUT "Registration failed."
+        RETURN False
+    ENDIF
+
+    RETURN True
+END
+
+------------------------------------------------------------
+FUNCTION record_attendance(user)
+BEGIN
+    INPUT registration ID
+    CONVERT registration ID TO UPPERCASE
+
+    FIND registration WITH this ID IN registrations.txt
+
+    IF registration does not exist THEN
+        OUTPUT "Registration not found."
+        RETURN
+    ENDIF
+
+    INPUT attendance status FROM ["present", "absent"]
+
+    READ all registrations FROM registrations.txt
+
+    FOR each item IN registrations
+        IF item reg_id = registration ID THEN
+            SET item attendance = selected attendance status
+        ENDIF
+    ENDFOR
+
+    SAVE updated registrations TO registrations.txt
+
+    OUTPUT "Attendance updated successfully!"
+END
+
+------------------------------------------------------------
+FUNCTION view_classes(user)
+BEGIN
+    READ all classes FROM classes.txt
+
+    IF there are no classes THEN
+        OUTPUT "No fitness classes found."
+        RETURN
+    ENDIF
+
+    FOR each fitness_class IN classes
+        registered = count_registered(fitness_class class_id)
+
+        OUTPUT:
+            class ID
+            class name
+            day
+            time slot
+            registered participants / class capacity
+            class status
+    ENDFOR
+END
+
+------------------------------------------------------------
+FUNCTION view_participants(user)
+BEGIN
+    INPUT class ID
+    CONVERT class ID TO UPPERCASE
+
+    FIND class WITH this ID IN classes.txt
+
+    IF class does not exist THEN
+        OUTPUT "Class not found."
+        RETURN
+    ENDIF
+
+    READ all registrations FROM registrations.txt
+    count = 0
+
+    FOR each registration IN registrations
+        IF registration class_id = entered class ID THEN
+            count = count + 1
+
+            FIND member WITH registration member_id IN members.txt
+
+            IF member does not exist THEN
+                name = member ID + " (member not found)"
+            ELSE
+                name = member name
+            ENDIF
+
+            OUTPUT registration ID, name, attendance status
+        ENDIF
+    ENDFOR
+
+    IF count = 0 THEN
+        OUTPUT "No participants registered for this class."
+    ENDIF
+END
+
+------------------------------------------------------------
+FUNCTION update_class(user)
+BEGIN
+    INPUT class ID
+    CONVERT class ID TO UPPERCASE
+
+    FIND class WITH this ID IN classes.txt
+
+    IF class does not exist THEN
+        OUTPUT "Class not found."
+        RETURN False
+    ENDIF
+
+    INPUT new day FROM DAYS
+    INPUT new time slot FROM available time slots
+    INPUT new capacity BETWEEN 1 AND MAX_CAPACITY
+
+    registered = count_registered(class ID)
+
+    IF new capacity < registered THEN
+        OUTPUT "Capacity cannot be less than registered participants."
+        RETURN False
+    ENDIF
+
+    READ all classes FROM classes.txt
+
+    FOR each item IN classes
+        IF item class_id = entered class ID THEN
+            SET item day = new day
+            SET item time_slot = new time slot
+            SET item capacity = new capacity
+        ENDIF
+    ENDFOR
+
+    SAVE updated classes TO classes.txt
+
+    OUTPUT "Fitness class updated successfully!"
+    RETURN True
+END
+
+------------------------------------------------------------
+FUNCTION delete_class(user)
+BEGIN
+    INPUT class ID
+    CONVERT class ID TO UPPERCASE
+
+    FIND class WITH this ID IN classes.txt
+
+    IF class does not exist THEN
+        OUTPUT "Class not found."
+        RETURN False
+    ENDIF
+
+    registered = count_registered(class ID)
+
+    IF registered > 0 THEN
+        OUTPUT "Cannot delete class with registered participants."
+        RETURN False
+    ENDIF
+
+    READ all classes FROM classes.txt
+
+    FOR each item IN classes
+        IF item class_id = entered class ID THEN
+            REMOVE item FROM classes
+            SAVE updated classes TO classes.txt
+            OUTPUT "Class deleted successfully."
+            RETURN True
+        ENDIF
+    ENDFOR
+
+    RETURN False
+END
+
+------------------------------------------------------------
+FUNCTION remove_member_from_class(user)
+BEGIN
+    INPUT member ID
+    CONVERT member ID TO UPPERCASE
+
+    INPUT class ID
+    CONVERT class ID TO UPPERCASE
+
+    READ all registrations FROM registrations.txt
+
+    FOR each registration IN registrations
+        IF registration member_id = entered member ID
+           AND registration class_id = entered class ID THEN
+
+            CALL remove_registration(registration reg_id)
+            OUTPUT "Member removed from class successfully!"
             RETURN
         ENDIF
     ENDFOR
-    INPUT type, rate
-    id = next facility ID
-    SAVE id, name, type, rate, "active" TO facilities.txt
-    OUTPUT "Facility added"
+
+    OUTPUT "Registration not found."
 END
 
 ------------------------------------------------------------
-FUNCTION count_registered
+FUNCTION attendance_report(user)
 BEGIN
-    
+    READ all classes FROM classes.txt
+    READ all registrations FROM registrations.txt
+
+    IF there are no classes THEN
+        OUTPUT "No fitness classes found."
+        RETURN
+    ENDIF
+
+    FOR each fitness_class IN classes
+        registered = count_registered(fitness_class class_id)
+        present = 0
+        absent = 0
+
+        FOR each registration IN registrations
+            IF registration class_id = fitness_class class_id THEN
+
+                IF registration attendance = "present" THEN
+                    present = present + 1
+                ELSE IF registration attendance = "absent" THEN
+                    absent = absent + 1
+                ENDIF
+
+            ENDIF
+        ENDFOR
+
+        IF registered > 0 THEN
+            attendance_rate = (present / registered) * 100
+        ELSE
+            attendance_rate = 0
+        ENDIF
+
+        OUTPUT class name
+        OUTPUT registered participants
+        OUTPUT present participants
+        OUTPUT absent participants
+        OUTPUT attendance rate AS percentage with 1 decimal place
+    ENDFOR
 END
 
 ------------------------------------------------------------
-FUNCTION register_member_for_class
+FUNCTION menu(user)
 BEGIN
-    
-END
+    SET actions:
+        "1" = Add fitness class
+        "2" = Register member for class
+        "3" = Record attendance
+        "4" = View classes
+        "5" = View participants
+        "6" = Update class
+        "7" = Delete class
+        "8" = Remove member from class
+        "9" = Participation & attendance report
 
-------------------------------------------------------------
-FUNCTION remove_registration
-BEGIN
-    
-END
+    WHILE True
+        OUTPUT "--- Fitness Instructor ---"
 
-------------------------------------------------------------
-FUNCTION add_class
-BEGIN
-    
-END
+        FOR each action IN actions
+            OUTPUT action number and action name
+        ENDFOR
 
-------------------------------------------------------------
-FUNCTION register_member_menu
-BEGIN
-    
-END
+        OUTPUT "0. Logout"
+        INPUT menu choice
 
-------------------------------------------------------------
-FUNCTION record_attendance
-BEGIN
-    
-END
+        REMOVE leading and trailing spaces FROM choice
 
-------------------------------------------------------------
-FUNCTION view_classes
-BEGIN
-    
-END
+        IF choice = "0" THEN
+            RETURN
+        ENDIF
 
-------------------------------------------------------------
-FUNCTION view_participants
-BEGIN
-    
-END
-
-------------------------------------------------------------
-FUNCTION update_class
-BEGIN
-    
-END
-
-------------------------------------------------------------
-FUNCTION delete_class
-BEGIN
-    
-END
-
-------------------------------------------------------------
-FUNCTION remove_member_from_class
-BEGIN
-    
-END
-
-------------------------------------------------------------
-FUNCTION attendance_report
-BEGIN
-    
-END
-
-------------------------------------------------------------
-FUNCTION menu
-BEGIN
-    
+        IF choice exists IN actions THEN
+            CALL the function assigned to the selected choice,
+                 passing user as the argument
+            PAUSE before continuing
+        ELSE
+            OUTPUT "Invalid choice."
+        ENDIF
+    ENDWHILE
 END
