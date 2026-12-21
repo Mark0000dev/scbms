@@ -9,8 +9,9 @@ CONSTANT DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday",
                  "Friday", "Saturday", "Sunday"]
 CONSTANT MAX_CAPACITY = 50
 
-Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
-          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+Keywords: BEGIN / END FUNCTION / END PROGRAM, INPUT, OUTPUT,
+          IF / ELSE / ENDIF, FOR / ENDFOR, WHILE / ENDWHILE,
+          RETURN, SAVE / READ
 
 ------------------------------------------------------------
 FUNCTION count_registered(class_id)
@@ -25,7 +26,7 @@ BEGIN
     ENDFOR
 
     RETURN count
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION register_member_for_class(member_id, class_id)
@@ -87,7 +88,7 @@ BEGIN
     OUTPUT registration ID
 
     RETURN registration ID
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION remove_registration(reg_id)
@@ -103,7 +104,7 @@ BEGIN
     ENDFOR
 
     RETURN False
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION add_class(user)
@@ -129,7 +130,7 @@ BEGIN
 
     OUTPUT "Fitness class added successfully!"
     OUTPUT class ID
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION register_member_menu(user)
@@ -148,7 +149,7 @@ BEGIN
     ENDIF
 
     RETURN True
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION record_attendance(user)
@@ -176,7 +177,7 @@ BEGIN
     SAVE updated registrations TO registrations.txt
 
     OUTPUT "Attendance updated successfully!"
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION view_classes(user)
@@ -199,7 +200,7 @@ BEGIN
             registered participants / class capacity
             class status
     ENDFOR
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION view_participants(user)
@@ -236,7 +237,7 @@ BEGIN
     IF count = 0 THEN
         OUTPUT "No participants registered for this class."
     ENDIF
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION update_class(user)
@@ -276,7 +277,7 @@ BEGIN
 
     OUTPUT "Fitness class updated successfully!"
     RETURN True
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION delete_class(user)
@@ -310,7 +311,7 @@ BEGIN
     ENDFOR
 
     RETURN False
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION remove_member_from_class(user)
@@ -334,7 +335,7 @@ BEGIN
     ENDFOR
 
     OUTPUT "Registration not found."
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION attendance_report(user)
@@ -376,7 +377,7 @@ BEGIN
         OUTPUT absent participants
         OUTPUT attendance rate AS percentage with 1 decimal place
     ENDFOR
-END
+END FUNCTION
 
 ------------------------------------------------------------
 FUNCTION menu(user)
@@ -416,4 +417,6 @@ BEGIN
             OUTPUT "Invalid choice."
         ENDIF
     ENDWHILE
-END
+END FUNCTION
+
+END PROGRAM
