@@ -465,5 +465,3 @@ def menu(user):
             v.pause()
         else:
             print("Invalid choice.")
-
-            print("Invalid choice.")
