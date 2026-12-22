@@ -8,8 +8,15 @@ Booking Management System
 
 from datetime import datetime, date, timedelta
 from pathlib import Path
+
+# Import the file handling module for reading and writing files
 from common import file_handler as fh
+
+# Import validation functions using the alias v
 from common import validation as v
+
+# Import existing fitness module
+# to reuse functions and avoid code duplication
 from modules import fitness
 
 
@@ -301,7 +308,9 @@ def choose_date_and_slot():
 # CREATE: FACILITY BOOKING
 # ==========================================
 
+# CREATE: Allow a member to book a sports facility
 def make_booking(member_id):
+    # Display facilities and ask for a date and time slot
     print("\n===== MAKE FACILITY BOOKING =====")
 
     facility = choose_facility()
@@ -447,7 +456,10 @@ def display_classes():
 # CREATE: FITNESS CLASS REGISTRATION
 # ==========================================
 
+# CREATE: Allow a member to register for a fitness class
 def register_class(member_id):
+    # Display available fitness classes
+    # Register the member using the fitness module
     classes = display_classes()
 
     if not classes:
@@ -486,7 +498,9 @@ def register_class(member_id):
 # READ: FACILITIES AND FITNESS CLASSES
 # ==========================================
 
+# READ: Display available facilities and fitness classes
 def view_facilities_and_classes(member_id):
+    # Show active facilities and remaining class places
 
     print("\n===== ACTIVE FACILITIES =====")
 
@@ -587,7 +601,10 @@ def get_my_upcoming_bookings(member_id):
 # UPDATE: OWN UPCOMING BOOKING
 # ==========================================
 
+# UPDATE: Allow members to modify their own bookings
 def update_my_booking(member_id):
+    # Display only the member's upcoming bookings
+    # Check whether the new time slot is available
     personal = get_my_upcoming_bookings(member_id)
 
     if not personal:
@@ -660,7 +677,10 @@ def update_my_booking(member_id):
 # UPDATE: CONTACT DETAILS
 # ==========================================
 
+# UPDATE: Allow members to change their contact details
 def update_contact(member_id):
+    # Update the member's phone number or email
+    # Save the updated information in members.txt
     members = get_records("members")
 
     member = find_record(
@@ -718,7 +738,9 @@ def update_contact(member_id):
 # DELETE: CANCEL OWN FACILITY BOOKING
 # ==========================================
 
+# DELETE: Allow members to cancel their own bookings
 def cancel_my_booking(member_id):
+    # Check booking ownership and booking date
 
     personal = get_my_upcoming_bookings(member_id)
 
@@ -773,7 +795,10 @@ def cancel_my_booking(member_id):
 # DELETE: CANCEL FITNESS CLASS REGISTRATION
 # ==========================================
 
+# DELETE: Allow members to cancel a class registration
 def cancel_my_registration(member_id):
+    # Display the member's registrations
+    # Use fitness.remove_registration() to cancel
 
     registrations = get_records("registrations")
     classes = get_records("classes")
@@ -846,7 +871,9 @@ def cancel_my_registration(member_id):
 # REPORT: PERSONAL HISTORY
 # ==========================================
 
+# REPORT: Display personal booking and class history
 def my_history(member_id):
+    # Display booking history and class attendance
 
     member = fh.find_by_id("members", member_id)
 
@@ -937,10 +964,13 @@ def my_history(member_id):
 # MAIN MEMBER MENU
 # ==========================================
 
+# Main menu for the logged-in member
 def menu(user):
 
+    # Retrieve the logged-in member's unique ID
     member_id = user["linked_id"]
 
+    # Dictionary containing menu labels and function references
     actions = {
         "1": ("Book a facility", make_booking),
         "2": ("Register for a fitness class", register_class),
@@ -954,6 +984,7 @@ def menu(user):
         "8": ("My booking & class history", my_history)
     }
 
+    # Repeat the menu until the member logs out
     while True:
 
         print("\n========================================")
@@ -964,27 +995,36 @@ def menu(user):
         print("Member ID:", member_id)
         print("========================================")
 
+        # Loop through the dictionary to display menu options
         for key, (label, _) in actions.items():
             print(f"{key}. {label}")
 
+        # Display logout option
         print("0. Logout")
         print("========================================")
 
+        # Accept user input and remove extra spaces
         choice = input("Choose: ").strip()
 
+        # Exit the member menu if the user selects zero
         if choice == "0":
             print("Logged out successfully.")
             return
 
+        # Check whether the selected option exists
         if choice in actions:
 
             try:
+                # Retrieve and execute the selected function
+                # Pass the logged-in member's ID
                 actions[choice][1](member_id)
 
             except (ValueError, KeyError, OSError) as error:
                 print("Unable to complete operation:", error)
 
+            # Pause to allow the member to read the output
             v.pause()
 
         else:
+            # Display an error for an invalid selection
             print("Invalid choice. Please try again.")
