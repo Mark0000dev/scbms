@@ -5,76 +5,354 @@ Role:   Membership Officer
 Module: modules/membership.py
 ============================================================
 
-Keywords: BEGIN / END, INPUT, OUTPUT, IF / ELSE / ENDIF,
-          FOR / ENDFOR, WHILE / ENDWHILE, RETURN, SAVE / READ
+PLANS = {"Monthly": 30, "Quarterly": 90, "Yearly": 365}
 
-EXAMPLE (how to write it):
-
-FUNCTION add_facility
+FUNCTION is_membership_active(member_id)
 BEGIN
-    INPUT name
-    FOR each facility IN facilities.txt
-        IF facility name = name THEN
-            OUTPUT "Facility already exists"
-            RETURN
-        ENDIF
-    ENDFOR
-    INPUT type, rate
-    id = next facility ID
-    SAVE id, name, type, rate, "active" TO facilities.txt
-    OUTPUT "Facility added"
+    READ member FROM members.txt WHERE member_id = member_id
+    IF member IS NULL THEN
+        RETURN FALSE
+    ENDIF
+    IF member.status != "active" THEN
+        RETURN FALSE
+    ENDIF
+    expiry_date = PARSE_DATE(member.expiry_date)
+    today_date = PARSE_DATE(TODAY())
+    IF expiry_date >= today_date THEN
+        RETURN TRUE
+    ELSE
+        RETURN FALSE
+    ENDIF
 END
 
-------------------------------------------------------------
-FUNCTION is_membership_active
-BEGIN
-    
-END
-
-------------------------------------------------------------
 FUNCTION register_member
 BEGIN
-    
+    start_date = PARSE_DATE(TODAY())
+
+    WHILE TRUE
+        INPUT name
+        IF name has valid name characters AND at least one letter THEN
+            EXIT WHILE
+        ENDIF
+        OUTPUT "Invalid name. Enter a real name using letters."
+    ENDWHILE
+
+    WHILE TRUE
+        INPUT phone
+        IF phone has valid phone characters AND digit count is between 7 and 15 THEN
+            EXIT WHILE
+        ENDIF
+        OUTPUT "Invalid phone number. Enter between 7 and 15 digits."
+    ENDWHILE
+
+    WHILE TRUE
+        INPUT email
+        IF email contains space OR count of "@" != 1 THEN
+            OUTPUT "Invalid email format"
+            CONTINUE WHILE
+        ENDIF
+        split email into before_at and after_at around "@"
+        IF before_at IS EMPTY OR "." NOT IN after_at THEN
+            OUTPUT "Invalid email. Example: araz@gmail.com"
+            CONTINUE WHILE
+        ENDIF
+        READ existing_members FROM members.txt
+        email_taken = FALSE
+        FOR each m IN existing_members
+            IF LOWER(m.email) = LOWER(email) THEN
+                email_taken = TRUE
+            ENDIF
+        ENDFOR
+        IF email_taken = TRUE THEN
+            OUTPUT "Email is already registered. Enter a different email."
+            CONTINUE WHILE
+        ENDIF
+        EXIT WHILE
+    ENDWHILE
+
+    WHILE TRUE
+        OUTPUT "Available plans: Monthly, Quarterly, Yearly"
+        INPUT plan
+        plan = TITLECASE(plan)
+        IF plan IN PLANS THEN
+            EXIT WHILE
+        ENDIF
+        OUTPUT "Invalid plan. Try again."
+    ENDWHILE
+
+    expiry_date = start_date + PLANS[plan] days
+    member_id = next member ID
+    SAVE member_id, name, phone, email, plan, start_date, expiry_date, "active" TO members.txt
+
+    WHILE TRUE
+        INPUT password
+        IF password IS NOT EMPTY THEN
+            EXIT WHILE
+        ENDIF
+        OUTPUT "Password cannot be empty. Try again."
+    ENDWHILE
+
+    user_id = next user ID
+    SAVE user_id, email, password, "member", member_id TO users.txt
+    OUTPUT "Member registered. ID:", member_id, "User ID:", user_id
 END
 
-------------------------------------------------------------
 FUNCTION view_members
 BEGIN
-    
+    READ members FROM members.txt
+    IF members IS EMPTY THEN
+        OUTPUT "No members registered yet."
+        RETURN
+    ENDIF
+    FOR each m IN members
+        OUTPUT m.member_id, m.name, m.phone, m.email, m.plan, m.start_date, m.expiry_date, m.status
+    ENDFOR
 END
 
-------------------------------------------------------------
 FUNCTION search_member
 BEGIN
-    
+    INPUT query
+    query = LOWER(query)
+    IF query IS EMPTY THEN
+        OUTPUT "Search input cannot be empty."
+        RETURN
+    ENDIF
+    READ members FROM members.txt
+    matches = empty list
+    FOR each m IN members
+        IF query = LOWER(m.member_id) OR query IN LOWER(m.name) OR query IN LOWER(m.phone) THEN
+            ADD m TO matches
+        ENDIF
+    ENDFOR
+    IF matches IS EMPTY THEN
+        OUTPUT "No matching members found."
+        RETURN
+    ENDIF
+    FOR each m IN matches
+        OUTPUT m.member_id, m.name, m.phone, m.email, m.plan, m.start_date, m.expiry_date, m.status
+    ENDFOR
 END
 
-------------------------------------------------------------
 FUNCTION update_member
 BEGIN
-    
+    INPUT member_id
+    member_id = LOWER(member_id)
+    IF member_id IS EMPTY THEN
+        OUTPUT "Member ID cannot be empty."
+        RETURN
+    ENDIF
+
+    READ members FROM members.txt
+    target = NULL
+    FOR each m IN members
+        IF LOWER(m.member_id) = member_id THEN
+            target = m
+        ENDIF
+    ENDFOR
+
+    IF target IS NULL THEN
+        OUTPUT "Member not found."
+        RETURN
+    ENDIF
+
+    OUTPUT "1. Phone, 2. Email, 3. Plan"
+    INPUT field_choice
+
+    IF field_choice = "1" THEN
+        WHILE TRUE
+            INPUT phone
+            IF phone has valid phone characters AND digit count is between 7 and 15 THEN
+                target.phone = phone
+                EXIT WHILE
+            ENDIF
+            OUTPUT "Invalid phone number. Enter between 7 and 15 digits."
+        ENDWHILE
+    ELSE IF field_choice = "2" THEN
+        WHILE TRUE
+            INPUT email
+            IF email has valid format (no spaces, one "@", non-empty prefix, "." in domain) THEN
+                target.email = email
+                EXIT WHILE
+            ENDIF
+            OUTPUT "Invalid email. Example: araz@gmail.com"
+        ENDWHILE
+    ELSE IF field_choice = "3" THEN
+        WHILE TRUE
+            OUTPUT "Available plans: Monthly, Quarterly, Yearly"
+            INPUT plan
+            plan = TITLECASE(plan)
+            IF plan IN PLANS THEN
+                target.plan = plan
+                old_expiry = PARSE_DATE(target.expiry_date)
+                today_date = PARSE_DATE(TODAY())
+                base_date = MAX(today_date, old_expiry)
+                new_expiry = base_date + PLANS[plan] days
+                target.expiry_date = FORMAT_DATE(new_expiry)
+                EXIT WHILE
+            ENDIF
+            OUTPUT "Invalid plan. Try again."
+        ENDWHILE
+    ELSE
+        OUTPUT "Invalid choice."
+        RETURN
+    ENDIF
+
+    SAVE members TO members.txt
+    OUTPUT "Member updated successfully."
 END
 
-------------------------------------------------------------
 FUNCTION renew_membership
 BEGIN
-    
+    INPUT member_id
+    member_id = LOWER(member_id)
+    IF member_id IS EMPTY THEN
+        OUTPUT "Member ID cannot be empty."
+        RETURN
+    ENDIF
+
+    READ members FROM members.txt
+    target = NULL
+    FOR each m IN members
+        IF LOWER(m.member_id) = member_id THEN
+            target = m
+        ENDIF
+    ENDFOR
+
+    IF target IS NULL THEN
+        OUTPUT "Member not found."
+        RETURN
+    ENDIF
+
+    WHILE TRUE
+        OUTPUT "Available plans: Monthly, Quarterly, Yearly"
+        INPUT plan
+        plan = TITLECASE(plan)
+        IF plan IS EMPTY THEN
+            plan = target.plan
+        ENDIF
+        IF plan IN PLANS THEN
+            EXIT WHILE
+        ENDIF
+        OUTPUT "Invalid plan. Try again."
+    ENDWHILE
+
+    old_expiry = PARSE_DATE(target.expiry_date)
+    today_date = PARSE_DATE(TODAY())
+    base_date = MAX(today_date, old_expiry)
+    new_expiry = base_date + PLANS[plan] days
+
+    target.plan = plan
+    target.expiry_date = FORMAT_DATE(new_expiry)
+    target.status = "active"
+
+    SAVE members TO members.txt
+    OUTPUT "Membership renewed. New expiry date:", target.expiry_date
 END
 
-------------------------------------------------------------
 FUNCTION deactivate_member
 BEGIN
-    
+    INPUT member_id
+    member_id = LOWER(member_id)
+    IF member_id IS EMPTY THEN
+        OUTPUT "Member ID cannot be empty."
+        RETURN
+    ENDIF
+
+    READ members FROM members.txt
+    target = NULL
+    FOR each m IN members
+        IF LOWER(m.member_id) = member_id THEN
+            target = m
+        ENDIF
+    ENDFOR
+
+    IF target IS NULL THEN
+        OUTPUT "Member not found."
+        RETURN
+    ENDIF
+    IF target.status = "inactive" THEN
+        OUTPUT "Member is already inactive."
+        RETURN
+    ENDIF
+    IF has_active_bookings(target.member_id) = TRUE THEN
+        OUTPUT "Cannot deactivate member: active bookings exist."
+        RETURN
+    ENDIF
+
+    target.status = "inactive"
+    SAVE members TO members.txt
+    OUTPUT "Member set to inactive."
 END
 
-------------------------------------------------------------
 FUNCTION membership_report
 BEGIN
-    
+    READ members FROM members.txt
+    IF members IS EMPTY THEN
+        OUTPUT "No members registered yet."
+        RETURN
+    ENDIF
+
+    today_date = PARSE_DATE(TODAY())
+    cutoff_date = today_date + 7 days
+    active_members = empty list
+    expiring_soon = empty list
+    expired_members = empty list
+
+    FOR each m IN members
+        expiry_date = PARSE_DATE(m.expiry_date)
+        IF m.status = "active" AND expiry_date >= today_date THEN
+            ADD m TO active_members
+            IF today_date <= expiry_date AND expiry_date <= cutoff_date THEN
+                ADD m TO expiring_soon
+            ENDIF
+        ELSE IF expiry_date < today_date OR m.status != "active" THEN
+            ADD m TO expired_members
+        ENDIF
+    ENDFOR
+
+    OUTPUT "Active Members:", active_members
+    OUTPUT "Expiring in Next 7 Days:", expiring_soon
+    OUTPUT "Expired Members:", expired_members
 END
 
-------------------------------------------------------------
-FUNCTION menu
+FUNCTION menu(user)
 BEGIN
-    
+    WHILE TRUE
+        OUTPUT "1. Register new member"
+        OUTPUT "2. View members"
+        OUTPUT "3. Search member"
+        OUTPUT "4. Update member info"
+        OUTPUT "5. Renew membership"
+        OUTPUT "6. Deactivate / delete member"
+        OUTPUT "7. Active & expiring membership report"
+        OUTPUT "0. Logout"
+        INPUT choice
+
+        IF choice = "0" THEN
+            RETURN
+        ELSE IF choice = "1" THEN
+            CALL register_member
+            CALL pause
+        ELSE IF choice = "2" THEN
+            CALL view_members
+            CALL pause
+        ELSE IF choice = "3" THEN
+            CALL search_member
+            CALL pause
+        ELSE IF choice = "4" THEN
+            CALL update_member
+            CALL pause
+        ELSE IF choice = "5" THEN
+            CALL renew_membership
+            CALL pause
+        ELSE IF choice = "6" THEN
+            CALL deactivate_member
+            CALL pause
+        ELSE IF choice = "7" THEN
+            CALL membership_report
+            CALL pause
+        ELSE
+            OUTPUT "Invalid choice."
+        ENDIF
+    ENDWHILE
 END
