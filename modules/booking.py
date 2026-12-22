@@ -12,7 +12,7 @@ BOOKING_FIELDS = ["booking_id", "member_id", "facility_id", "date", "time_slot",
 
 
 # ---------- INTERFACE (other modules call these - don't rename) ----------
-def is_slot_available(facility_id, date, time_slot, exclude_id=None):
+def is_slot_available(facility_id, date, time_slot, exclude_id=None):    # Returns True if the facility is active and has no 'booked' booking for the same date + time slot. (Automatic availability checking + double booking prevention.)
     """True if the facility is active and has no 'booked' booking for the same date + time slot.
     (Automatic availability checking + double booking prevention.)"""
     facility = fh.find_by_id("facilities", facility_id)
@@ -27,7 +27,7 @@ def is_slot_available(facility_id, date, time_slot, exclude_id=None):
     return True
 
 
-def has_active_bookings(member_id=None, facility_id=None):
+def has_active_bookings(member_id=None, facility_id=None):    # Returns True if this member or facility has a 'booked' booking from today onwards. Used by admin.delete_facility and membership.deactivate_member.
     """True if this member or facility has a 'booked' booking from today onwards.
     Used by admin.delete_facility and membership.deactivate_member."""
     today = v.today()
@@ -42,7 +42,7 @@ def has_active_bookings(member_id=None, facility_id=None):
 
 
 # ---------- helpers ----------
-def choose_facility():
+def choose_facility():    # Shows active facilities and returns the chosen facility_id, or None.
     """Show active facilities and return the chosen facility_id, or None."""
     facilities = []
     for f in fh.read_records("facilities"):
@@ -60,7 +60,7 @@ def choose_facility():
     return None
 
 
-def ask_future_date():
+def ask_future_date():  # Asks user for a date and returns it if it is today or in the future, otherwise None.
     date = v.get_date("Date")
     if date < v.today():
         print("Date cannot be in the past.")
@@ -68,7 +68,7 @@ def ask_future_date():
     return date
 
 
-def find_booked(booking_id, bookings):
+def find_booked(booking_id, bookings):    # Returns the booking with the given booking_id if it is 'booked', otherwise None.
     for b in bookings:
         if b["booking_id"] == booking_id and b["status"] == "booked":
             return b
@@ -76,7 +76,7 @@ def find_booked(booking_id, bookings):
 
 
 # ---------- CREATE ----------
-def create_booking(user):
+def create_booking(user):     # Creates a new booking (adds a record to bookings.txt). Called from menu(). Books are read from bookings.txt, facilities from facilities.txt.
     print("\n[Process facility booking]")
     from modules import membership  # imported here to avoid circular imports
 
@@ -118,12 +118,12 @@ def create_booking(user):
 
 
 # ---------- READ ----------
-def read_bookings():
+def read_bookings():   # Shows all bookings (booked and cancelled).
     print("\n[All bookings]")
     v.print_table(fh.read_records("bookings"), BOOKING_FIELDS)
 
 
-def view_availability():
+def view_availability():   # Shows availability of a facility for a given date.
     print("\n[Facility availability]")
     facility_id = choose_facility()
     if facility_id is None:
@@ -137,7 +137,7 @@ def view_availability():
             print(" ", slot, "BOOKED")
 
 
-def search_bookings():
+def search_bookings():    # Searches bookings by member ID, facility ID or date.
     print("\n[Search bookings]")
     keyword = v.get_text("Member ID, facility ID or date: ").upper()
     results = []
@@ -148,7 +148,7 @@ def search_bookings():
 
 
 # ---------- UPDATE ----------
-def update_booking(user):
+def update_booking(user):   # Updates a booking which was already made (changes date and/or time slot).
     print("\n[Update booking]")
     bookings = fh.read_records("bookings")
     booked = []
@@ -185,7 +185,7 @@ def update_booking(user):
 
 
 # ---------- DELETE ----------
-def delete_booking():
+def delete_booking():     # Cancels a booking (sets status to 'cancelled'). Called from menu(). Books are read from bookings.txt, facilities from facilities.txt.
     print("\n[Cancel booking]")
     bookings = fh.read_records("bookings")
     booking = find_booked(v.get_text("Booking ID: ").upper(), bookings)
@@ -201,7 +201,7 @@ def delete_booking():
 
 
 # ---------- REPORT ----------
-def booking_report():
+def booking_report():     # Shows booking report by facility and by date (booked only). Called from menu(). Books are read from bookings.txt, facilities from facilities.txt.
     bookings = fh.read_records("bookings")
     print("\n========== BOOKING REPORT ==========")
 
@@ -229,7 +229,7 @@ def booking_report():
     v.print_table(rows, ["date", "bookings"])
 
 
-def menu(user):
+def menu(user):             # Menu page. Asks a customer to choose an option and calls the corresponding function.
     actions = {
         "1": ("Process facility booking", create_booking),
         "2": ("View all bookings", read_bookings),
