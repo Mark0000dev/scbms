@@ -1,2 +1,4 @@
 C001|Morning Yoga|U004|Monday|08:00-09:00|10|active
 C002|HIIT|U004|Wednesday|18:00-19:00|2|active
+C003|Zumba|U004|Friday|19:00-20:00|15|active
+C004|Pilates|U004|Sunday|10:00-11:00|12|active

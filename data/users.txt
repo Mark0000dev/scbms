@@ -4,5 +4,7 @@ U003|booking|book123|booking|-
 U004|instructor|fit123|instructor|-
 U005|ali|ali123|member|M001
 U006|sara|sara123|member|M002
-U007|mark@gmail.cpm|123Mark|member|M003
-U008|Mark Bakulin|Mark123|admin|-
+U007|nurul@example.com|nurul123|member|M003
+U008|daniel@example.com|daniel123|member|M004
+U009|priya@example.com|priya123|member|M005
+U010|jason@example.com|jason123|member|M006

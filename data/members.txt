@@ -1,3 +1,6 @@
-M001|Ali Hassan|0123456789|ali@mail.com|Yearly|2026-01-10|2027-01-10|active
+M001|Ali Hassan|0123456789|ali@mail.com|Yearly|2026-06-01|2027-06-01|active
 M002|Sara Tan|0198765432|sara@mail.com|Monthly|2026-10-01|2026-10-31|active
-M003|Mark Bakulin|+79806403449|mark@gmail.com|Yearly|2026-12-20|2027-12-20|active
+M003|Nurul Aisyah|0120000003|nurul@example.com|Quarterly|2026-12-01|2027-03-01|active
+M004|Daniel Wong|0120000004|daniel@example.com|Yearly|2026-09-15|2027-09-15|active
+M005|Priya Nair|0120000005|priya@example.com|Monthly|2026-08-01|2026-08-31|inactive
+M006|Jason Lim|0120000006|jason@example.com|Monthly|2026-11-29|2026-12-29|active
