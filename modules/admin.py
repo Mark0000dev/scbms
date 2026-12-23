@@ -12,6 +12,7 @@ FACILITY_STATUSES = ["active", "maintenance", "closed"]
 STAFF_ROLES = ["admin", "membership", "booking", "instructor"]
 FACILITY_FIELDS = ["facility_id", "name", "type", "rate_per_hour", "status"]
 
+# menu label -> (file to search, columns to show)
 SEARCH_TARGETS = {
     "Facilities": ("facilities", FACILITY_FIELDS),
     "Members": ("members", ["member_id", "name", "phone", "email", "plan", "expiry_date", "status"]),
@@ -39,6 +40,7 @@ def ask_facility():
 def add_facility():
     print("\n[Add facility]")
     name = v.get_text("Facility name: ")
+    # facility name must be unique
     for facility in fh.read_records("facilities"):
         if facility["name"].lower() == name.lower():
             print("  A facility with this name already exists.")
@@ -60,6 +62,7 @@ def add_facility():
 def add_staff_user():
     print("\n[Add staff account]")
     username = v.get_text("Username: ")
+    # username must be unique
     for user in fh.read_records("users"):
         if user["username"].lower() == username.lower():
             print("  This username is already taken.")
@@ -75,6 +78,7 @@ def add_staff_user():
         "username": username,
         "password": password,
         "role": role,
+        # staff accounts are not linked to a member
         "linked_id": "-",
     }
     fh.append_record("users", new_user)
@@ -95,6 +99,7 @@ def search_records():
 
     results = []
     for record in fh.read_records(file_name):
+        # check every field; stop at the first match to avoid duplicates
         for value in record.values():
             if keyword in value.lower():
                 results.append(record)
@@ -118,6 +123,7 @@ def update_facility():
     else:
         facility["status"] = v.get_choice("New status: ", FACILITY_STATUSES)
 
+    # facility is part of the facilities list, so saving the list saves the change
     fh.write_records("facilities", facilities)
     print(f"  Facility {facility['facility_id']} updated.")
 
@@ -130,6 +136,7 @@ def delete_facility():
         return
 
     from modules import booking  # imported here to avoid circular imports
+    # a facility with upcoming bookings cannot be deleted
     if booking.has_active_bookings(facility_id=facility["facility_id"]):
         print("  Cannot delete: this facility has active bookings.")
         print("  Cancel the bookings first or set the status to 'closed'.")
@@ -166,6 +173,7 @@ def usage_report():
                     booked += 1
                 else:
                     cancelled += 1
+        # one booking = one hour, so income = bookings * hourly rate
         income = booked * int(facility["rate_per_hour"])
         total_income += income
         rows.append({"facility": facility["name"], "status": facility["status"],
@@ -195,6 +203,7 @@ def usage_report():
 
 
 def menu(user):
+    # menu number -> (label, function to run)
     actions = {
         "1": ("Add facility", add_facility),
         "2": ("Add staff account", add_staff_user),
@@ -213,6 +222,7 @@ def menu(user):
         if choice == "0":
             return
         if choice in actions:
+            # [1] is the function stored for this menu option
             actions[choice][1]()
             v.pause()
         else:
